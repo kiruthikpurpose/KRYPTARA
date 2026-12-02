@@ -152,7 +152,10 @@ ac_status_t ac_step(ac_ctx_t *c, const ac_msg_t *m, ac_effects_t *out, size_t *n
     int is_bundle_action = action == AC_ACT_HALT || action == AC_ACT_RESUME || action == AC_ACT_ACTIVATE_IMAGE;
     int is_table_action = action == AC_ACT_TIGHTEN_TABLE || action == AC_ACT_INSTALL_TABLE;
     if (action == AC_ACT_HALT || is_slot_action) {
-        if (slot >= 8 || !((c->present >> slot) & 1u) || c->kinds[slot] != 1) return reject(out, AC_E_BADMSG);
+        /* Two separate checks: the shift and the kinds[] read below are only evaluated for slot < 8, so no
+         * mutation or reordering of the first check can reach an out-of-range shift (undefined in C). */
+        if (slot >= 8) return reject(out, AC_E_BADMSG);
+        if (!((c->present >> slot) & 1u) || c->kinds[slot] != 1) return reject(out, AC_E_BADMSG);
     }
     if (is_bundle_action && m->bundle >= 16) return reject(out, AC_E_BADMSG);
     if (is_table_action && m->tier >= AC_TIER_N) return reject(out, AC_E_BADMSG);

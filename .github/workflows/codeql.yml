@@ -31,8 +31,8 @@ jobs:
           - language: python
             build-mode: none
     steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -45,6 +45,6 @@ jobs:
             gcc -std=gnu99 -O0 -o build/codeql/$t tests/$t.c
           done
           gcc -std=c99 -O0 -c src/p8test.c -I src -o build/codeql/p8test.o
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"

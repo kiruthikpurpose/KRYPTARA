@@ -550,7 +550,7 @@ def self_test():
             ("duplicate step number", "H04", sub("scripts/run_all_checks.sh", 'echo "== [2] tier', 'echo "== [1] tier')),
             ("script renamed under run_all_checks", "H04", sub("scripts/run_all_checks.sh", "scripts/arch_check.py", "scripts/arch_check_gone.py")),
             ("README step count drift", "H05", sub("README.md", "# all 38 checks", "# all 9 checks")),
-            ("README mutation score drift", "H05", sub("README.md", "122 of 122 detectable (100%)", "121 of 122 detectable (100%)")),
+            ("README mutation score drift", "H05", sub("README.md", "121 of 121 detectable (100%)", "120 of 121 detectable (100%)")),
             ("flip a README gate word", "H06", sub("README.md", "Not run, no silicon.", "Passing, no silicon.")),
             ("ADR with an invalid status", "H07", sub("docs/decisions/ADR-003-on-device-interval-admission.md", "**Status:** Accepted", "**Status:** Done")),
             ("Accepted ADR called Proposed elsewhere", "H07", append("docs/index.md", "\nADR-003 is Proposed.\n")),

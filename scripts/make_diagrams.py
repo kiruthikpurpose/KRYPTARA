@@ -205,7 +205,7 @@ def verification():
     s.arrow(290, 175, 480, 235, SLATE); s.arrow(290, 315, 480, 260, SLATE)
     s.arrow(710, 235, 900, 175, SLATE); s.arrow(710, 260, 900, 315, ROSE, dash=True)
     s.text(385, 352, "differential: 17,000+ random lines", 11.5, MUTED, 400, "middle")
-    items = [("arch_check R1–R8", CYAN), ("mutation: 122/122", VIOLET), ("fuzz · ASan · UBSan", GREEN), ("TLA+ · Z3 · exhaustive n≤4", AMBER), ("health check · 14 checks", BLUE)]
+    items = [("arch_check R1–R8", CYAN), ("mutation: 121/121", VIOLET), ("fuzz · ASan · UBSan", GREEN), ("TLA+ · Z3 · exhaustive n≤4", AMBER), ("health check · 14 checks", BLUE)]
     x = 60
     for label, c in items:
         w = 20 + len(label) * 8.2

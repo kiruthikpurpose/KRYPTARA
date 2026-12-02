@@ -4,7 +4,14 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]   # one pull request for all action bumps, so CI runs once on the combined change
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: monthly
+    # requirements.txt states the oldest version the code supports (numpy>=1.26). Raising that floor
+    # to the newest release (numpy>=2.5.5 needs Python 3.12+) would drop supported interpreters for no
+    # reason; CI already installs the newest release. Only raise a floor when it is required.
+    versioning-strategy: increase-if-necessary

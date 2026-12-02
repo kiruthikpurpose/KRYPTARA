@@ -115,9 +115,9 @@ STEP_MUTATORS = MUTATORS + [
 _BITS8 = ("c->present, g->key_present and c->key_present are uint8_t: they promote to int, so shifting them right by "
           "8 yields 0 (defined behaviour, 8 < 32) and bit 0 of that is 0")
 STEP_EQUIVALENT = {
-    (">= -> >", "if (slot >= 8 || !((c->present >> slot) & 1u) || c->kinds[slot] != 1) return reject(out, AC_E_BADMSG);"):
-        "slot == 8 is the only input the mutant treats differently; then (present >> 8) & 1 == 0 (" + _BITS8 + "), so "
-        "the second operand is true and the same AC_E_BADMSG is returned. For slot > 8 both versions return at the first operand.",
+    (">= -> >", "if (slot >= 8) return reject(out, AC_E_BADMSG);"):
+        "slot == 8 is the only input the mutant treats differently; it then reaches the next check, where (present >> 8) & 1 == 0 (" + _BITS8 + "), "
+        "so `!(...)` is true and the same AC_E_BADMSG is returned. For slot > 8 both versions return here.",
     ("< -> <=", "for (unsigned i = 0; i < AC_MAX_CLASSES; i++) {"):
         "the extra iteration is i == 16 == AC_MAX_CLASSES. Line 84, executed earlier for the same tier, has already returned "
         "AC_E_ADMIT unless nfc <= 16 and nfl <= 16, so both guards `i < b->nfc` and `i < b->nfl` are false at i == 16 and the "
@@ -149,7 +149,7 @@ def make_step_scratch():
 def run_step_mutant(d, mutant_source):
     """True = SURVIVED (self checks, differential check and golden vectors all still pass)."""
     with open(os.path.join(d, "src", "ac_step.c"), "w") as f: f.write(mutant_source)
-    cc = subprocess.run(["gcc", "-O2", "-o", "models/step_test", "tests/step_test.c"], cwd=d, capture_output=True, text=True)
+    cc = subprocess.run(["gcc", os.environ.get("MUT_OPT", "-O2"), "-o", "models/step_test", "tests/step_test.c"], cwd=d, capture_output=True, text=True)
     if cc.returncode != 0: return False
     try:
         if subprocess.run(["models/step_test", "self"], cwd=d, capture_output=True, timeout=20).returncode != 0: return False
