@@ -99,4 +99,6 @@ echo "== [45] Slice-3/4 modules: SHAKE256, LMS-SHAKE256, SLH-DSA/ML-DSA adapters
 gcc -O2 -std=c99 -Wall -Wextra -Werror -I src -o "$BUILD/test_slice3_4" tests/test_slice3_4.c && "$BUILD/test_slice3_4"
 echo "== [46] Exhaustive power-cut tear sweep over ac_snapshot.c + W3 NOR-flash port (tests/test_ac_powerfail.c)"
 gcc -O2 -std=c99 -Wall -Wextra -Werror -I src -o "$BUILD/test_ac_powerfail" tests/test_ac_powerfail.c && "$BUILD/test_ac_powerfail"
+echo "== [47] Multi-domain epoch ordering join-semilattice model (models/multidomain_lattice.py)"
+(cd models && python3 multidomain_lattice.py)
 echo "ALL CHECKS COMPLETED"

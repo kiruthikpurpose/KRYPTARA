@@ -197,6 +197,19 @@ def check_w2():
         mx = max(worst.values()) if worst else 0
         ok("W2", f"{len(present)} files pass R1-R6 (deepest host static chain {mx} B; no mutable globals, no recursion)")
 
+def check_legacy_quarantine():
+    """Ensure quarantined legacy C (AUD-02) refuses accidental compilation without opt-in macro."""
+    legacy = os.path.join(SRC, "legacy", "policy8_v1_unsafe.c")
+    if not os.path.exists(legacy):
+        return
+    with tempfile.TemporaryDirectory() as d:
+        r = subprocess.run(["gcc", "-std=c99", "-c", legacy, "-o", os.path.join(d, "legacy.o")],
+                           capture_output=True, text=True)
+        if r.returncode == 0:
+            fail("Q1", "src/legacy/policy8_v1_unsafe.c compiled without AC_ALLOW_LEGACY_UNSAFE")
+        else:
+            ok("Q1", "src/legacy/policy8_v1_unsafe.c is quarantined behind AC_ALLOW_LEGACY_UNSAFE")
+
 def main():
     update = "--update-lock" in sys.argv
     print("architecture fitness checks (kernel core)")
@@ -211,6 +224,7 @@ def main():
     if chain > STACK_BUDGET: fail("R7", f"deepest static call chain {chain} B exceeds the {STACK_BUDGET} B budget")
     else: ok("R7", f"deepest static call chain {chain} B (host x86-64, budget {STACK_BUDGET} B; not target silicon)")
     check_w2()
+    check_legacy_quarantine()
     probe = abi()
     lock = os.path.join(SRC, "waist-v1.abi")
     if probe is not None:

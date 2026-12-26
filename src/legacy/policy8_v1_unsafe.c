@@ -1,3 +1,10 @@
+/* QUARANTINED LEGACY FILE — DO NOT COMPILE OR LINK INTO WAIST BUILDS (AUD-02).
+ * Historical pre-hardening implementation retained solely for provenance and regression comparison.
+ * To compile intentionally for historical comparison, pass -DAC_ALLOW_LEGACY_UNSAFE explicitly. */
+#ifndef AC_ALLOW_LEGACY_UNSAFE
+#error "src/legacy/policy8_v1_unsafe.c is quarantined; define AC_ALLOW_LEGACY_UNSAFE only for historical comparison."
+#endif
+
 /* On-device policy admission for <=8 evidence atoms (256-bit monotone truth tables).
  * Admission rule: monotone(t) && Lo <= t <= U  (&& t <= t_old when tightening).
  * U  = largest policy that no admissible compromise can satisfy (safety bound)
