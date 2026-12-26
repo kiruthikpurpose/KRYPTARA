@@ -5,6 +5,9 @@
 
 # 15. Roadmap, milestones and acceptance criteria
 
+> **Current implementation snapshot (2026-12-26).** See [`docs/research/next-improvements-roadmap.md`](../research/next-improvements-roadmap.md) for the live, prioritized engineering backlog.
+> Already implemented on `main` (host-level; not silicon-certified): W1 pure kernel (`src/ac_step.c`, `src/waist-v1.abi`), W2 evidence boundary (`src/ac_evidence.c`), canonical CBOR decoder (`src/ac_cbor.c`), C2SP checkpoint parsers (`models/c2sp_checkpoint.py` and pure C99 `src/ac_c2sp.c` pending CI run), LMS-SHA256/SHAKE256 providers, FIPS 204/205 fail-closed adapters, Slice-3/4 governance & ping-pong flash journal (`src/ac_catchup.c`, `src/ac_snapshot.c`, `src/ac_waist_v2.c`, `src/ac_platform_mem.c`), multi-domain epoch lattice (`models/multidomain_lattice.py`), and quarantined legacy C (`src/legacy/policy8_v1_unsafe.c`). Remaining external/hardware gates: `GATE-07`–`GATE-11`, audited FIPS 204/205 backends, Rust twin CI, and real MCU silicon ports.
+
 Durations and team size are estimates [E]; no reference project exists to benchmark them. A plausible core team is 6–9 engineers (embedded C and Rust, cryptography, formal methods, fleet services), plus an external cryptographer and a safety assessor on retainer.
 
 ### Phase 0 — falsification sprints (weeks 0–8)

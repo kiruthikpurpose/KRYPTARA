@@ -21,10 +21,20 @@
   - Added `src/ac_cbor.h/.c`: strict, zero-allocation, zero-recursion RFC 8949 §4.2.1 canonical CBOR decoder and AC1 bundle projection (`models/wire_format.py` `ac1_bundle`/`ac1_receipt`), fuzzed with 200,000 iterations under ASan+UBSan (`tests/fuzz_cbor.c`, 0 failures, CLM-83).
   - Added `tests/lms_e2e_test.c` and `models/lms_e2e_check.py`: end-to-end real RFC 8554 LMS-SHA256 + RFC 9162 Merkle inclusion proofs + canonical CBOR -> W2 -> W1 (6/6 pass, ASan+UBSan clean, CLM-84).
   - Extended `scripts/arch_check.py` to enforce R1–R6 on W2 files alongside W1 R1–R8; wired steps `[43]`–`[44]` into `scripts/run_all_checks.sh`.
-- **Remaining Slice 3/4, providers, W3, and waist-v2 code added (compile-checked only; full runs deferred, CLM-85):**
-  - Added `src/ac_shake256.h/.c` (FIPS 202 Keccak-f[1600]/SHAKE256), `src/ac_provider_shake.h/.c` (SP 800-208 LMS-SHAKE256 verify-only), `src/ac_provider_slhdsa.h/.c` (FIPS 205 parameter metadata + fail-closed backend adapter), `src/ac_provider_mldsa.h/.c` (FIPS 204 parameter metadata + fail-closed backend adapter), `src/ac_platform.h` (W3 platform HAL contract), `src/ac_catchup.h/.c` (`ac_stale_gate`, `ac_catch_up`, `ac_declare_class_dead`, `ac_label_declare`), `src/ac_snapshot.h/.c` (ping-pong A/B flash snapshot journal for `ac_ctx_t`), `src/ac_waist_v2.h/.c` (opt-in hardened `ac_step_v2` leaving W1 untouched), and `tests/test_slice3_4.c`.
+- **Remaining Slice 3/4, providers, W3, and waist-v2 code added & host-tested (CLM-85):**
+  - Added `src/ac_shake256.h/.c` (FIPS 202 Keccak-f[1600]/SHAKE256), `src/ac_provider_shake.h/.c` (SP 800-208 LMS-SHAKE256 verify-only), `src/ac_provider_slhdsa.h/.c` (FIPS 205 parameter metadata + fail-closed backend adapter), `src/ac_provider_mldsa.h/.c` (FIPS 204 parameter metadata + fail-closed backend adapter), `src/ac_platform.h` (W3 platform HAL contract), `src/ac_platform_mem.h/.c` (reference NOR-flash W3 port with tear injection), `src/ac_catchup.h/.c` (`ac_stale_gate`, `ac_catch_up`, `ac_declare_class_dead`, `ac_label_declare`), `src/ac_snapshot.h/.c` (ping-pong A/B flash snapshot journal for `ac_ctx_t`), `src/ac_waist_v2.h/.c` (opt-in hardened `ac_step_v2` leaving W1 untouched), `tests/test_slice3_4.c` (`failures=0`), and `tests/test_ac_powerfail.c` (`tears_checked=1648 failures=0`).
   - Extended `models/c2sp_checkpoint.py` with `format_mldsa44_cosigned_subtree`, `verify_mldsa44_cosignatures` (`0x06`), and local Proposed hash-based `verify_lms_sha256_cosignatures` (`0x71`).
   - Fixed hardcoded `"23 current REQ- rows"` string in `scripts/reconcile_legacy_requirements.py`.
+- **Hygiene, quarantine, multi-domain epoch lattice, and ASan+UBSan pass (`67737ee`):**
+  - Added `research-archive/ARCHIVE_DISCLAIMER.md` (non-normative provenance notice, `AUD-06`) and quarantined `src/legacy/policy8_v1_unsafe.c` behind `#ifndef AC_ALLOW_LEGACY_UNSAFE` / `#error` with `arch_check.py` rule `Q1` (`AUD-02`).
+  - Added `models/multidomain_lattice.py` (classical < hybrid < pq_only join-semilattice with equivocation, rollback, downgrade, and cycle rejection; `15/15` OK, step `[47]`).
+  - Added `docs/research/next-improvements-roadmap.md` reconciling the manifest-level audit against live Git state (`build/` already gitignored, 0 tracked files).
+  - Verified under ASan+UBSan: `step_test`, `kernel_test`, `fixcheck`, `test_slice3_4`, and `test_ac_powerfail` (`0` failures); `arch_check.py` (`0` failures), `audit_docs.py` (`101` markdown files), `health_check.py` (`14/14`), and `file_hygiene.py` (`0` problems).
+- **Pure C99 C2SP layer, static-audit hardening, and CI expansion (`f2c2b22`, `22bf565`; static inspection only — pending CI run, CLM-86/CLM-87):**
+  - Added `src/ac_c2sp.h/.c` (pure C99 strict RFC 4648 base64, C2SP `tlog-checkpoint` grammar, `0x04`/`0x06`/`0x71` cosignature framing, Sybil witness-key deduplication; wired into `arch_check.py` W2) and `tests/test_c2sp.c` (step `[48]`).
+  - Hardened `src/ac_catchup.c` (dual-consistent entry check, `n_final_rcpt` NULL guard, reject non-live `dead_mask` and clear `kinds[i]`, pass `decl->kinds` to `ac_no_duplicate_keys`) and `src/ac_evidence.c` (`n_rcpt` bounds/NULL guard).
+  - Annotated FIPS 205 SHA-256 vs SHA-256/SHA-512 split in `src/prototypes/rust/src/lib.rs` and added registry invariant tests in `src/prototypes/rust/tests/diff.rs`.
+  - Expanded `.github/workflows/sanitizers.yml` from 4 to all 11 C/W2/Slice-3/4/powerfail/C2SP/R2 suites under both GCC and Clang.
 
 ## 2026-11-09: initial repository
 - Imported research archive S01–S11, legacy blueprints Rev 1–4, working streams.

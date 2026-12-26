@@ -1,6 +1,6 @@
 <!-- Title: Target architecture and the path to it -->
-> **Level:** L3 (plan). **Date:** 2026-11-13. Evidence labels: [M] machine-checked in this repository, [E] estimate, [P] proposal, [H] hypothesis. Status words: BUILT (code in this repository with a passing check), MODEL (Python or TLA+ only), SPEC (prose only), NONE.
-> Written after `src/ac_step.c` made the waist real (ADR-041). Where this document and the code disagree, the code and its checks win.
+> **Level:** L3 (plan). **Date:** 2026-11-13 (updated 2026-12-26). Evidence labels: [M] machine-checked in this repository, [E] estimate, [P] proposal, [H] hypothesis. Status words: BUILT (code in this repository with a passing check), BUILT-PENDING-CI (implemented, static-inspected only; pending CI run), MODEL (Python or TLA+ only), SPEC (prose only), NONE.
+> Written after `src/ac_step.c` made the waist real (ADR-041) and updated after Slices 2–4 landed on the host (ADR-042). Where this document and the code disagree, the code and its checks win.
 
 # Target architecture and the path to it
 
@@ -8,15 +8,17 @@
 
 | Layer (system-architecture §5.3) | What exists | Status |
 |---|---|---|
-| L0 admission | `src/policy8.c`: monotone, projection, interval bounds, tightening, dual-copy tables, key-install rule, label derivation, duplicate-key check | BUILT on the host. Cortex-M0+ size unmeasured since additions (OQ-13) |
-| L0 waist step | `src/ac_step.c` over `src/ac_waist.h`: genesis, halt/resume, image commit, table install and tighten, key install and retire, epochs, hash chain, snapshots | BUILT on the host; independent Python model agrees on 15,250 random lines; 750 golden input lines [M]. Not on any MCU |
+| L0 admission | `src/policy8.c`, `src/policy8_prov.c`: monotone, projection, interval bounds (downward-closure & symmetric `excl` fixed `F-R3-01`), tightening, dual-copy tables, key-install rule, label derivation, duplicate-key check | BUILT on the host (`48/48` mutation score). Cortex-M0+ size awaits ARM CI (`GATE-07`) |
+| L0 waist step (W1) | `src/ac_step.c` over `src/ac_waist.h`, `src/waist-v1.abi`: genesis, halt/resume, image commit, table install and tighten, key install and retire, epochs, hash chain, snapshots, full `ac_tbl_dual_consistent` & `UINT32_MAX` wrap guards | BUILT on the host (`125/125` mutation score, 542 scenarios, 750 golden lines [M]). Not on any MCU |
 | L0 tier engine, image check, chain hash | `src/kernel.c` | BUILT on the host |
-| L0 evidence verification (waist W2) | Prototype LMS and SHA-256 (`src/prototypes/c`, 98 vectors); PQ libraries only as host conformance evidence | The kernel consumes already-verified evidence; the layer that produces it is SPEC |
-| L0 persistence | Journal prototype survives 72,816 simulated power cuts | BUILT as a prototype, not connected to `ac_step` |
-| L1 platform ports | none | NONE |
-| L2 formats | CBOR encoder agreement (`models/wire_format.py`), Merkle proofs | MODEL. No parser |
-| L3 modules, L4 fleet tools | lint, governance simulator, ceremony tool, gateway profile | MODEL and toy tools |
-| Formal | TLA+ first stage (reduced configurations pass), Z3 instance proofs, exhaustive n ≤ 4 | partial; GATE-08 open |
+| L0 evidence verification (W2) | `src/ac_evidence.c` (ADR-042), `src/ac_provider_lms.c` (RFC 8554), `src/ac_provider_shake.c` + `src/ac_shake256.c` (SP 800-208 / FIPS 202), `src/ac_provider_slhdsa.c` / `src/ac_provider_mldsa.c` (fail-closed FIPS 205/204 adapters) | BUILT on the host (`lms_e2e_check.py`, `evidence_check.py`, `test_slice3_4.c`). Audited FIPS 204/205 backends still external |
+| L0 Slice-3 governance & opt-in waist v2 | `src/ac_catchup.c` (`ac_stale_gate`, `ac_catch_up`, `ac_declare_class_dead`, `ac_label_declare`), `src/ac_waist_v2.c` (`ac_step_v2`) | BUILT on the host (`test_slice3_4.c` ASan+UBSan pass); `f2c2b22` hardening fixes pending CI run |
+| L0 persistence (Slice 4) | `src/ac_snapshot.c` (824-byte `AC1_SNAP` ping-pong A/B journal wired to `ac_step`) + `src/prototypes/c/fs_journal.c` | BUILT on the host (`test_ac_powerfail.c`: 1,648 tear offsets, 0 failures under ASan+UBSan) |
+| L1 platform ports (W3) | `src/ac_platform.h` contract + `src/ac_platform_mem.c` reference NOR-flash host port | Host reference port BUILT; concrete MCU silicon ports NONE (`GATE-09`/`GATE-10`) |
+| L2 formats & parsers | `src/ac_cbor.c` (RFC 8949 §4.2.1 canonical CBOR, 200k fuzz iterations), `models/c2sp_checkpoint.py` (`0x04`/`0x06`/`0x71`), `src/ac_c2sp.c` + `tests/test_c2sp.c`, `models/merkle_inclusion.py` (RFC 9162 inclusion & consistency) | CBOR & Python C2SP BUILT; C99 `ac_c2sp.c` BUILT-PENDING-CI |
+| L3 modules, L4 fleet tools | `models/lint.py`, `models/multidomain_lattice.py`, `models/adversary_theory.py`, `models/pqc_migration_exec.py`, `scripts/ac_ceremony.py` | MODEL and host reference tools |
+| Legacy quarantine | `src/legacy/policy8_v1_unsafe.c` guarded by `#ifndef AC_ALLOW_LEGACY_UNSAFE`, enforced by `arch_check.py` rule `Q1` | BUILT |
+| Formal | TLA+ first stage (reduced configurations pass), Z3 instance proofs, exhaustive n ≤ 4 | partial; `GATE-08` open |
 
 ## 2. Principles the code already obeys [M]
 
@@ -39,9 +41,9 @@
 | Slice | Adds | Exit test |
 |---|---|---|
 | 1 (done) | Pure step over admission, tiers, halt, image commit, key slots, chain, snapshots | Differential and golden vectors agree; `arch_check` passes |
-| 2 Evidence and labels | The evidence layer (`ac_verify` over W2 provider ops, resumable); `LABEL_DECLARE`; `DECLARE_CLASS_DEAD` counting real classes (today the retire rule counts key slots); CBOR-to-struct projection with its own fuzzing | A message whose evidence a provider rejects never reaches the step; known-answer tests per provider; fuzz of the projection |
-| 3 Record and publicity | `CATCH_UP` (chain verified under the policy in force at each link); receipt verification (Merkle done, C2SP cosignatures not); the stale-device bound; evidence sets without presence must carry a receipt | Golden vectors for catch-up; a forged-receipt corpus is refused |
-| 4 Platform and persistence | W3; the snapshot encoding; the journal carrying the context; boot recovery | The power-cut sweep over the whole step: a cut at every write leaves the old or the new state, never a mix |
+| 2 Evidence and labels (host done) | `ac_evidence.c`, `ac_cbor.c` (200k fuzz), `ac_provider_lms.c`, `ac_provider_shake.c`, `ac_provider_slhdsa.c`/`ac_provider_mldsa.c` (fail-closed adapters), `ac_label_declare`, `ac_declare_class_dead` | Host LMS E2E & CBOR fuzz pass; audited FIPS 204/205 backends still external |
+| 3 Record and publicity (host done; C2SP C pending CI) | `ac_catch_up`, `ac_stale_gate`, `ac_receipts_verify_pub01`, RFC 9162 inclusion & consistency, `models/c2sp_checkpoint.py` (`0x04`/`0x06`/`0x71`), `src/ac_c2sp.c` + `tests/test_c2sp.c` | Python C2SP & W2 receipts pass; `src/ac_c2sp.c` pending CI run |
+| 4 Platform and persistence (host done; silicon external) | `ac_platform.h`, `ac_platform_mem.c`, `ac_snapshot.c` (824-byte `AC1_SNAP` ping-pong journal), `ac_snap_step_and_commit` | `test_ac_powerfail.c`: 1,648 tear offsets, 0 failures under ASan+UBSan; real silicon pending (`GATE-09`/`10`) |
 | 5 Ports and proof | Cortex-M0+ and M33 builds with size and cycle measurements (GATE-07, GATE-09); the Rust twin reproduces the golden vectors; bounded proofs of `ac_step`; a second team's re-implementation | All of the above agree; external review. Then the T0 freeze |
 
 ## 5. How the architecture defends itself

@@ -70,7 +70,7 @@ Every behaviour has four artefacts that must agree: prose, an independent model,
 | Check | What it gives |
 |---|---|
 | `scripts/run_all_checks.sh` | 48 steps covering theory, adversary extensions, multi-domain epoch lattice, C vs reference, CBOR and admission fuzzing, protocols, C2SP checkpoints (Python and C99), W2 evidence boundary, real LMS end-to-end, Slice-3/4 modules, exhaustive flash power-cut tear sweep, PQC conformance and migration, waist and architecture rules |
-| `scripts/arch_check.py` | Rules R1–R8 (pure and closed kernel, strict build, no mutable globals, no recursion, stack bound, ABI lock) with a self-test that plants six violations |
+| `scripts/arch_check.py` | Rules R1–R8 on W1 core (pure and closed kernel, strict build, no mutable globals, no recursion, stack bound, ABI lock), R1–R6 on W2/Slice-3/4/W3-ref modules, Q1 legacy quarantine (`src/legacy/policy8_v1_unsafe.c`), plus negative self-test |
 | `scripts/mutation_test.py` | `policy8.c`: 48 of 48 detectable mutants killed. `ac_step.c`: 125 of 125 detectable (100%), 7 proven equivalent |
 | `scripts/audit_docs.py` | Document audit: links, IDs, duplicate claims |
 
@@ -107,13 +107,20 @@ make audit                                 # documentation audit
 ## Repository map
 
 ```text
-src/            C kernel: ac_step.c (waist), policy8.c (admission), kernel.c, ac_waist.h, waist-v1.abi
-models/         Independent Python models, theory checks, differential checkers
-tests/          C tests, fuzzing, red-team R2 harness, golden vectors (tests/vectors/)
+src/            W1 core (ac_step.c, policy8.c, policy8_prov.c, kernel.c, ac_waist.h, waist-v1.abi),
+                W2 boundary & parsers (ac_evidence.c, ac_cbor.c, ac_c2sp.c),
+                crypto providers (ac_provider_lms.c, ac_shake256.c, ac_provider_shake.c,
+                ac_provider_slhdsa.c, ac_provider_mldsa.c),
+                Slice-3/4 & W3 (ac_catchup.c, ac_snapshot.c, ac_waist_v2.c, ac_platform.h, ac_platform_mem.c),
+                quarantined legacy (src/legacy/policy8_v1_unsafe.c), prototypes/ (C, Python, Rust twin)
+models/         Independent Python models, adversary theory, multi-domain epoch lattice,
+                C2SP checkpoint verifier, RFC 9162 inclusion/consistency, differential checkers
+tests/          C tests, fuzzing (policy8, CBOR), power-cut tear sweep, C2SP, real LMS E2E,
+                red-team R2 harness, golden vectors (tests/vectors/)
 simulations/    Governance and hazard simulations, TLA+ models
-scripts/        Check runners, architecture and mutation tooling, ceremony tool
-docs/           Theory, architecture, specifications, ADRs, validation, research
-research-archive/  Historical material, provenance only
+scripts/        Check runners, architecture/legacy-quarantine and mutation tooling, ceremony tool
+docs/           Theory, architecture, specifications, ADRs, validation, research, next-improvements roadmap
+research-archive/  Historical provenance only (see research-archive/ARCHIVE_DISCLAIMER.md)
 ```
 
 ## Documentation
@@ -124,6 +131,7 @@ research-archive/  Historical material, provenance only
 | [`docs/architecture/target-architecture.md`](docs/architecture/target-architecture.md) | Where the code stands and the path forward |
 | [`docs/theory/mathematical-foundations.md`](docs/theory/mathematical-foundations.md) | The three theorems |
 | [`docs/research/evidence-register.md`](docs/research/evidence-register.md) | Every claim with its class and check |
+| [`docs/research/next-improvements-roadmap.md`](docs/research/next-improvements-roadmap.md) | Prioritized next engineering, formal, and hardware milestones |
 | [`docs/specifications/requirements.md`](docs/specifications/requirements.md) | Requirements and traceability |
 | [`docs/decisions/`](docs/decisions) | Architecture decision records |
 | [`docs/index.md`](docs/index.md) | Everything else |

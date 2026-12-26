@@ -5,7 +5,18 @@
 
 # 8. Representative interfaces and data models
 
-### 8.1 Kernel messages and intents (W1)
+### 8.0 Current implemented interfaces (authoritative, 2026-12-26)
+
+Sections 8.1–8.4 below preserve the original Rev-4 design sketches for provenance. **The authoritative interfaces in this repository are the actual C headers:**
+
+| Layer | Header / Lock | Key Entry Points & Notes |
+|---|---|---|
+| **W1 — Pure kernel (frozen draft v1)** | `src/ac_waist.h`, `src/waist-v1.abi` | `ac_genesis`, `ac_step`, `ac_ack`. `ac_msg_kind_t` implements `AC_MSG_BOOT = 1`, `AC_MSG_PROPOSE_TX = 2`, `AC_MSG_HALT = 5`; `ac_action_t` = `0..7`; `ac_status_t` = `AC_OK (0)` and `AC_E_BADMSG (-1)` .. `AC_E_IMAGE (-11)`. Fixed canonical `ac_tx` projection is **70 bytes** (`AC_TX_CANON_LEN = 70u`), not the legacy 112-byte sketch. `sizeof(ac_ctx_t) = 788 B`. |
+| **W2 — Evidence boundary & parsers** | `src/ac_evidence.h`, `src/ac_cbor.h`, `src/ac_c2sp.h` | `ac_verify_and_step`, `ac_receipts_verify_pub01` (`>= 2` distinct logs/operators + `SHA-256(log_pk)` Sybil guard), iterative RFC 9162 §2.1.1 `ac_merkle_verify_rfc9162`, strict RFC 8949 §4.2.1 canonical CBOR `ac_cbor_decode_bundle`, and pure C99 C2SP `tlog-checkpoint` parser/verifier (`0x04`, `0x06`, local Proposed `0x71`). |
+| **Providers** | `src/ac_provider_lms.h`, `src/ac_provider_shake.h`, `src/ac_provider_slhdsa.h`, `src/ac_provider_mldsa.h`, `src/ac_shake256.h` | Verify-only `ac_sig_ops_t` implementations for LMS-SHA256 (RFC 8554) and LMS-SHAKE256 (SP 800-208); FIPS 205 SLH-DSA and FIPS 204 ML-DSA are fail-closed adapters awaiting external audited libraries. |
+| **Slice-3/4 & W3 platform HAL** | `src/ac_catchup.h`, `src/ac_snapshot.h`, `src/ac_waist_v2.h`, `src/ac_platform.h`, `src/ac_platform_mem.h` | `ac_stale_gate`, `ac_catch_up`, `ac_declare_class_dead`, `ac_label_declare`, canonical 824-byte `AC1_SNAP` ping-pong flash journal (`ac_snap_step_and_commit`), opt-in hardened `ac_step_v2`, and fallible W3 platform contract with a reference NOR-flash host port. |
+
+### 8.1 Kernel messages and intents (W1, Rev-4 sketch)
 
 ```c
 typedef enum {
