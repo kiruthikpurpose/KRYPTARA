@@ -91,3 +91,39 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn registry_validate_rejects_bad_tables() {
+    let dup = [
+        Descriptor { id: 1, name: "A", role: Role::Signature, assumptions: ac::HASH_SHA2 },
+        Descriptor { id: 1, name: "B", role: Role::Signature, assumptions: ac::HASH_KECCAK },
+    ];
+    assert!(!Registry::new(&dup).validate());
+
+    let unsorted = [
+        Descriptor { id: 2, name: "B", role: Role::Signature, assumptions: ac::HASH_KECCAK },
+        Descriptor { id: 1, name: "A", role: Role::Signature, assumptions: ac::HASH_SHA2 },
+    ];
+    assert!(!Registry::new(&unsorted).validate());
+
+    let empty_assump = [
+        Descriptor { id: 1, name: "ZERO", role: Role::Signature, assumptions: 0 },
+    ];
+    assert!(!Registry::new(&empty_assump).validate());
+}
+
+#[test]
+fn builtin_invariants_hold() {
+    let r = Registry::new(&BUILTIN);
+    assert!(r.validate());
+    for d in &BUILTIN {
+        assert!(!d.name.is_empty());
+        assert_ne!(d.assumptions, 0);
+        assert_eq!(r.get(d.id), Some(d));
+    }
+    // Hybrid descriptor (id 7) must equal the conservative union of ML-DSA (4) and ECDSA-P256 (5).
+    assert_eq!(
+        r.get(7).unwrap().assumptions,
+        r.get(4).unwrap().assumptions | r.get(5).unwrap().assumptions
+    );
+}

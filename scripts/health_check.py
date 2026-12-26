@@ -549,7 +549,7 @@ def self_test():
             ("gate command names a missing script", "H03", sub("docs/validation/validation-gates.md", "`models/p8check.py`", "`models/p8check_gone.py`")),
             ("duplicate step number", "H04", sub("scripts/run_all_checks.sh", 'echo "== [2] tier', 'echo "== [1] tier')),
             ("script renamed under run_all_checks", "H04", sub("scripts/run_all_checks.sh", "scripts/arch_check.py", "scripts/arch_check_gone.py")),
-            ("README step count drift", "H05", sub("README.md", "# all 47 checks", "# all 9 checks")),
+            ("README step count drift", "H05", sub("README.md", "# all 48 checks", "# all 9 checks")),
             ("README mutation score drift", "H05", sub("README.md", "125 of 125 detectable (100%)", "124 of 125 detectable (100%)")),
             ("flip a README gate word", "H06", sub("README.md", "Not run, no silicon.", "Passing, no silicon.")),
             ("ADR with an invalid status", "H07", sub("docs/decisions/ADR-003-on-device-interval-admission.md", "**Status:** Accepted", "**Status:** Done")),

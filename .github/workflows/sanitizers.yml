@@ -31,12 +31,22 @@ jobs:
           "$CC" --version | head -1
           mkdir -p build/san
           FLAGS=(-std=gnu99 -O1 -g "-fsanitize=address,undefined" -fno-sanitize-recover=all -fno-omit-frame-pointer)
-          for t in fuzz_policy8 step_test kernel_test test_projection; do
+          for t in fuzz_policy8 step_test kernel_test test_projection evidence_test fuzz_cbor lms_e2e_test test_slice3_4 test_ac_powerfail test_c2sp; do
             echo "::group::build $t"
-            "$CC" "${FLAGS[@]}" -o "build/san/$t" "tests/$t.c"
+            "$CC" "${FLAGS[@]}" -I src -o "build/san/$t" "tests/$t.c"
             echo "::endgroup::"
           done
+          echo "::group::build fixcheck"
+          "$CC" "${FLAGS[@]}" -I src -o build/san/fixcheck tests/redteam_r2/fixcheck.c
+          echo "::endgroup::"
           build/san/fuzz_policy8
+          build/san/fuzz_cbor
           build/san/step_test self
           build/san/kernel_test self
           build/san/test_projection
+          build/san/fixcheck
+          build/san/evidence_test self
+          build/san/test_slice3_4
+          build/san/test_ac_powerfail
+          build/san/test_c2sp
+          (cd models && cp ../build/san/lms_e2e_test lms_e2e_test && python3 lms_e2e_check.py; rm -f lms_e2e_test)

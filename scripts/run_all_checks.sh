@@ -101,4 +101,6 @@ echo "== [46] Exhaustive power-cut tear sweep over ac_snapshot.c + W3 NOR-flash 
 gcc -O2 -std=c99 -Wall -Wextra -Werror -I src -o "$BUILD/test_ac_powerfail" tests/test_ac_powerfail.c && "$BUILD/test_ac_powerfail"
 echo "== [47] Multi-domain epoch ordering join-semilattice model (models/multidomain_lattice.py)"
 (cd models && python3 multidomain_lattice.py)
+echo "== [48] Pure C99 C2SP signed-note / tlog-checkpoint / cosignature verifier (tests/test_c2sp.c)"
+gcc -O2 -std=c99 -Wall -Wextra -Werror -I src -o "$BUILD/test_c2sp" tests/test_c2sp.c && "$BUILD/test_c2sp"
 echo "ALL CHECKS COMPLETED"
