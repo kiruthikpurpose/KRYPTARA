@@ -31,9 +31,9 @@
 - **Goal:** Run `cargo test` in `.github/workflows/` over `src/prototypes/rust/` and expand `src/prototypes/rust/tests/diff.rs` to replay all 750 lines of `tests/vectors/waist-v1.txt` plus `tests/vectors/` W2 CBOR bundles.
 - **Value:** Catches shared C/Python implementation assumptions through a genuinely independent memory-safe language.
 
-### Priority 3 — C-Side C2SP `signed-note` / Cosignature Parser
-- **Goal:** Port the strict canonical parser and key-ID verification from `models/c2sp_checkpoint.py` (`0x04` Ed25519, `0x06` ML-DSA-44, and local Proposed `0x71` LMS-SHA256) into a pure C99 W2 module if direct ingestion of text checkpoints (rather than binary `AC1_CKPT`) is needed on constrained gateways.
-- **Verification:** Differential fuzzing between C and `models/c2sp_checkpoint.py`.
+### Priority 3 — C-Side C2SP `signed-note` / Cosignature Parser (Implemented — Pending Execution)
+- **Status:** Pure C99 parser/verifier implemented in `src/ac_c2sp.h` / `src/ac_c2sp.c` (strict RFC 4648 base64, canonical ASCII decimal tree size, `0x04` Ed25519 / `0x06` ML-DSA-44 `CosignedSubtree` / local Proposed `0x71` LMS-SHA256 cosignature framing, Sybil witness-key deduplication) and wired into `scripts/arch_check.py` W2 rules.
+- **Remaining:** Compile and run differential tests between `src/ac_c2sp.c` and `models/c2sp_checkpoint.py` on a CI / higher-resource host (not compiled/executed locally due to resource constraint).
 
 ### Priority 4 — Concrete W3 MCU Platform Port & Hardware Fault Injection (`GATE-07`, `GATE-09`, `GATE-10`)
 - **Goal:** Implement `src/ac_platform.h` on a real target (e.g., Cortex-M0+ / STM32 / RP2040 / ESP32-C3 with hardware monotonic counter or secure element), measure exact RAM/flash/stack/cycle budgets, and run real power-cut testing against NOR flash.

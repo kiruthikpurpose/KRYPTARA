@@ -350,6 +350,9 @@ ac_status_t ac_verify_and_step(ac_ctx_t *ctx,
     /* Never accept retired, absent, or kind-0 atoms in evidence (audit BUG-2). */
     if ((bundle->msg.evidence & (uint8_t)~live) != 0) return evd_reject(out, AC_E_AUTH);
     if (bundle->n_evd > 8 || (bundle->n_evd > 0 && !bundle->evd)) return evd_reject(out, AC_E_BADMSG);
+    if (bundle->n_rcpt > AC_MAX_RECEIPTS || (bundle->n_rcpt > 0 && !bundle->rcpt)) {
+        return evd_reject(out, AC_E_BADMSG);
+    }
 
     uint8_t tx[AC_TX_CANON_LEN];
     uint8_t link_hash[32];

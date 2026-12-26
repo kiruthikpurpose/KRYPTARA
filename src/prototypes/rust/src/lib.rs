@@ -80,6 +80,8 @@ impl<'a> Registry<'a> {
 /// Built-in table. IDs are local to this prototype (NOT registry-assigned code points).
 pub static BUILTIN: [Descriptor; 10] = [
     Descriptor { id: 1, name: "LMS-SHA256-M32", role: Role::Signature, assumptions: ac::HASH_SHA2 },
+    /// FIPS 205 SHA2 parameter split: 128s/f use SHA-256 only; 192s/f and 256s/f also depend on
+    /// SHA-512 (modelled in C as AC_ASSUMP_H_SHA256 | AC_ASSUMP_H_SHA512 in ac_provider_slhdsa.c).
     Descriptor { id: 2, name: "SLH-DSA-SHA2", role: Role::Signature, assumptions: ac::HASH_SHA2 },
     Descriptor { id: 3, name: "SLH-DSA-SHAKE", role: Role::Signature, assumptions: ac::HASH_KECCAK },
     Descriptor { id: 4, name: "ML-DSA", role: Role::Signature, assumptions: ac::LATTICE_STRUCT },

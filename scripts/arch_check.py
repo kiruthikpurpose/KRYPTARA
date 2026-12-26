@@ -24,6 +24,7 @@ CORE_TUS = ["policy8.c", "policy8_prov.c", "kernel.c", "ac_step.c"]
 W2_FILES = [
     "ac_evidence.h", "ac_evidence.c",
     "ac_cbor.h", "ac_cbor.c",
+    "ac_c2sp.h", "ac_c2sp.c",
     "ac_provider_lms.h", "ac_provider_lms.c",
     "ac_shake256.h", "ac_shake256.c",
     "ac_provider_shake.h", "ac_provider_shake.c",
@@ -36,7 +37,7 @@ W2_FILES = [
     "ac_waist_v2.h", "ac_waist_v2.c",
 ]
 W2_TUS = [
-    "ac_evidence.c", "ac_cbor.c", "ac_provider_lms.c",
+    "ac_evidence.c", "ac_cbor.c", "ac_c2sp.c", "ac_provider_lms.c",
     "ac_shake256.c", "ac_provider_shake.c",
     "ac_provider_slhdsa.c", "ac_provider_mldsa.c",
     "ac_platform_mem.c", "ac_catchup.c", "ac_snapshot.c", "ac_waist_v2.c",

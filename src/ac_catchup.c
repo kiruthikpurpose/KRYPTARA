@@ -43,7 +43,11 @@ ac_status_t ac_catch_up(ac_ctx_t *ctx,
                         const ac_sig_ops_t *log_sig_ops,
                         void *ops_ctx) {
     if (!ctx || ctx->version != AC_WAIST_VERSION) return AC_E_STATE;
+    for (unsigned i = 0; i < AC_TIER_N; i++) {
+        if (!ac_tbl_dual_consistent(&ctx->eng.tier[i])) return AC_E_STATE;
+    }
     if (n_links > 0 && !chain) return AC_E_BADMSG;
+    if (n_final_rcpt > 0 && !final_rcpt) return AC_E_BADMSG;
 
     ac_ctx_t work = *ctx;
     for (size_t i = 0; i < n_links; i++) {
@@ -86,6 +90,7 @@ ac_status_t ac_declare_class_dead(ac_ctx_t *ctx,
     if ((evidence & (uint8_t)~live) != 0) return AC_E_AUTH;
     if (!ac_engine_authorise(&ctx->eng, AC_T1_OPERATE, evidence)) return AC_E_AUTH;
     if (dead_mask == 0) return AC_E_BADMSG;
+    if ((dead_mask & (uint8_t)~live) != 0) return AC_E_STATE;
 
     uint8_t live_after = (uint8_t)(live & (uint8_t)~dead_mask);
     if (!(ac_tier_health_mask(ctx, live_after) & (uint8_t)(1u << AC_T1_OPERATE))) {
@@ -102,7 +107,10 @@ ac_status_t ac_declare_class_dead(ac_ctx_t *ctx,
     next.present = (uint8_t)(next.present & (uint8_t)~dead_mask);
     next.key_present = (uint8_t)(next.key_present & (uint8_t)~dead_mask);
     for (unsigned i = 0; i < 8; i++) {
-        if ((dead_mask >> i) & 1u) memset(next.key[i].h, 0, 32u);
+        if ((dead_mask >> i) & 1u) {
+            next.kinds[i] = 0u;
+            memset(next.key[i].h, 0, 32u);
+        }
     }
     if (out_labels_dead_mask) *out_labels_dead_mask |= (uint32_t)dead_mask;
     *ctx = next;
@@ -133,7 +141,7 @@ ac_status_t ac_label_declare(const ac_ctx_t *ctx,
         decl->out_labels[i] = assump | (decl->declared_labels[i] & 0xffff0000u);
     }
     if (!ac_labels_valid(decl->kinds, decl->out_labels, decl->present)) return AC_E_ADMIT;
-    if (!ac_no_duplicate_keys(ctx->kinds, ctx->key, (uint8_t)(ctx->key_present & decl->present))) {
+    if (!ac_no_duplicate_keys(decl->kinds, ctx->key, (uint8_t)(ctx->key_present & decl->present))) {
         return AC_E_DUPKEY;
     }
     return AC_OK;
