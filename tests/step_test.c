@@ -203,6 +203,56 @@ static int self(void) {
     cm = cl; cm.bud[1].s = 3; bad += ac_step(&cm, &m, &fx, &need) != AC_E_ADMIT;
     cm = cl; cm.bud[1].nfl = 33; bad += ac_step(&cm, &m, &fx, &need) != AC_E_ADMIT;
 
+    /* L2 (audit BUG-4): a corrupted bit in a stored table copy (even NOT at the authorising S)
+     * must fail closed in ac_step with AC_E_STATE, leaving ctx byte-identical. */
+    ac_ctx_t corrupt = cl; corrupt.eng.tier[1].t.w[0] ^= 1u;
+    ac_ctx_t corrupt_before = corrupt;
+    m.action = AC_ACT_TIGHTEN_TABLE; m.tier = 1; m.evidence = 0x89; m.table = cl.eng.tier[1].t;
+    bad += ac_step(&corrupt, &m, &fx, &need) != AC_E_STATE || memcmp(&corrupt, &corrupt_before, sizeof corrupt) != 0;
+
+    /* L3 (audit BUG-5): uint32_t wraparound guards on seq and epoch fail closed with AC_E_STATE. */
+    ac_ctx_t wctx = cl; wctx.seq = wctx.acked = UINT32_MAX;
+    memset(&m, 0, sizeof m); m.kind = AC_MSG_PROPOSE_TX; m.action = AC_ACT_ADVANCE_EPOCH; m.evidence = 0x89;
+    ac_ctx_t wbefore = wctx;
+    bad += ac_step(&wctx, &m, &fx, &need) != AC_E_STATE || memcmp(&wctx, &wbefore, sizeof wctx) != 0;
+    wctx = cl; wctx.epoch = UINT32_MAX;
+    wbefore = wctx;
+    bad += ac_step(&wctx, &m, &fx, &need) != AC_E_STATE || memcmp(&wctx, &wbefore, sizeof wctx) != 0;
+    /* Non-epoch action still succeeds when epoch == UINT32_MAX and seq < UINT32_MAX. */
+    memset(&m, 0, sizeof m); m.kind = AC_MSG_HALT; m.evidence = 0x01; m.atom = 0; m.bundle = 0;
+    bad += ac_step(&wctx, &m, &fx, &need) != AC_OK;
+
+    /* L4 (audit BUG-1): ac_genesis rejects ALL_ONES when t=2, nfc=2, excl=(0,1) (downward closure). */
+    ac_genesis_t gex; memset(&gex, 0, sizeof gex);
+    gex.present = 0x03; gex.key_present = 0x03; gex.kinds[0] = 1; gex.kinds[1] = 1; gex.halt_budget = 2;
+    for (int t = 0; t < AC_TIER_N; t++) {
+        gex.bud[t].t = 2; gex.bud[t].s = 2; gex.bud[t].nfc = 2; gex.bud[t].nfl = 2;
+        gex.bud[t].fc[0] = 1; gex.bud[t].fc[1] = 2; gex.bud[t].fl[0] = 1; gex.bud[t].fl[1] = 2;
+        gex.bud[t].xc_a = 0; gex.bud[t].xc_b = 1; gex.bud[t].xl_a = 0; gex.bud[t].xl_b = 1;
+        memset(&gex.table[t], 0xff, sizeof gex.table[t]);
+    }
+    gex.action_tier[AC_ACT_HALT] = 0;
+    gex.action_tier[AC_ACT_RESUME] = gex.action_tier[AC_ACT_ACTIVATE_IMAGE] =
+        gex.action_tier[AC_ACT_TIGHTEN_TABLE] = gex.action_tier[AC_ACT_ADVANCE_EPOCH] =
+        gex.action_tier[AC_ACT_RETIRE_SLOT] = 1;
+    gex.action_tier[AC_ACT_KEY_INSTALL] = gex.action_tier[AC_ACT_INSTALL_TABLE] = 3;
+    memset(gex.key[0].h, 0x10, 32); memset(gex.key[1].h, 0x11, 32);
+    ac_ctx_t exctx;
+    bad += ac_genesis(&exctx, &gex) != AC_E_ADMIT;
+
+    /* L5 (mutation-testing finding, REQ-TIER-02): deterministic checks on valid ref_genesis so
+     * line 100's `|| -> &&` mutant cannot slip through even if random corrupt_genesis also fails
+     * another check. Both (a) rk valid but INSTALL_TABLE != rk, and (b) rk == INSTALL_TABLE == T1
+     * must be rejected with AC_E_ADMIT. */
+    ref_genesis(&g, 0);
+    g.action_tier[AC_ACT_KEY_INSTALL] = AC_T2_RECOVERY;
+    g.action_tier[AC_ACT_INSTALL_TABLE] = AC_T2_CONST;
+    bad += ac_genesis(&exctx, &g) != AC_E_ADMIT;
+    ref_genesis(&g, 0);
+    g.action_tier[AC_ACT_KEY_INSTALL] = AC_T1_OPERATE;
+    g.action_tier[AC_ACT_INSTALL_TABLE] = AC_T1_OPERATE;
+    bad += ac_genesis(&exctx, &g) != AC_E_ADMIT;
+
     /* K: status codes are negative and distinct */
     const int codes[] = { AC_E_BADMSG, AC_E_AUTH, AC_E_ADMIT, AC_E_HOLDER, AC_E_DUPKEY, AC_E_HALTED, AC_E_BUDGET,
                           AC_E_BUSY, AC_E_NOCLASS, AC_E_STATE, AC_E_IMAGE };

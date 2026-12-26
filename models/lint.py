@@ -56,14 +56,24 @@ def structures(atoms, present, t, s, comp_labels=None, loss_labels=None, exclude
     free = expo | absent   # F-R2-01: exposure AND absent atoms are always available to the attacker
     def with_corr(x):      # REQ-LINT-03: site-controller compromise correlates with presence
         return x | pres_bit if (ctrl_bit and (x & ctrl_bit)) else x
-    Ac = sorted({with_corr(u([Fc[k] for k in c]) | free) for c in itertools.combinations(Fc, t)
-                 if ok(c, c, exclude_comp_combo)}) if t else [with_corr(free)]
+    def fault_unions(F, k, excl):
+        # Downward closure: excluding a simultaneous combo (e.g. both families) never excludes
+        # any smaller sub-combo (e.g. one family failing alone).
+        if k == 0 or not F:
+            return [0]
+        names = list(F)
+        out = []
+        for r in range(1, min(k, len(names)) + 1):
+            for c in itertools.combinations(names, r):
+                if ok(c, c, excl):
+                    out.append(u([F[x] for x in c]))
+        return out or [0]
+    Ac = sorted({with_corr(x | free) for x in fault_unions(Fc, t, exclude_comp_combo)})
     for group in common_cause_groups:
         mask = sum(1 << idx[name] for name in group if name in idx and atoms[idx[name]].name in present)
         if mask:
             Ac = sorted(set(Ac) | {with_corr(mask | free)})
-    Al = sorted({u([Fl[k] for k in c]) | absent for c in itertools.combinations(Fl, s)
-                 if ok(c, c, exclude_loss_combo)}) if s else [absent]
+    Al = sorted({x | absent for x in fault_unions(Fl, s, exclude_loss_combo)})
     return Ac, Al, Fc, Fl
 
 def present_mask(atoms, present):

@@ -69,9 +69,9 @@ Every behaviour has four artefacts that must agree: prose, an independent model,
 
 | Check | What it gives |
 |---|---|
-| `scripts/run_all_checks.sh` | 38 steps covering theory, C vs reference, fuzzing, protocols, PQC conformance, waist and architecture rules |
+| `scripts/run_all_checks.sh` | 46 steps covering theory, adversary extensions, C vs reference, CBOR and admission fuzzing, protocols, C2SP checkpoints, W2 evidence boundary, real LMS end-to-end, Slice-3/4 modules, exhaustive flash power-cut tear sweep, PQC conformance and migration, waist and architecture rules |
 | `scripts/arch_check.py` | Rules R1–R8 (pure and closed kernel, strict build, no mutable globals, no recursion, stack bound, ABI lock) with a self-test that plants six violations |
-| `scripts/mutation_test.py` | `policy8.c`: 46 of 46 detectable mutants killed. `ac_step.c`: 121 of 121 detectable (100%), 7 proven equivalent |
+| `scripts/mutation_test.py` | `policy8.c`: 48 of 48 detectable mutants killed. `ac_step.c`: 125 of 125 detectable (100%), 7 proven equivalent |
 | `scripts/audit_docs.py` | Document audit: links, IDs, duplicate claims |
 
 ## Honest status
@@ -98,7 +98,7 @@ Requires `gcc` and `python3`. `arm-none-eabi-gcc` is optional (the size gate run
 git clone https://github.com/kiruthikpurpose/KRYPTARA.git && cd KRYPTARA
 pip install -r requirements.txt            # requirements-dev.txt adds z3, cbor2 and PQC libraries
 make help                                  # list targets
-make check                                 # all 38 checks
+make check                                 # all 46 checks
 make step                                  # waist: C vs model vs golden vectors
 make arch                                  # architecture fitness rules and self-test
 make audit                                 # documentation audit

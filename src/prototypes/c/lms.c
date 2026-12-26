@@ -69,7 +69,8 @@ int lms_verify(const uint8_t pub[LMS_PUB_LEN], const uint8_t *msg, size_t msglen
     unsigned i, j, top, a;
     uint16_t ck;
 
-    if (!params(pub, &pr)) return LMS_E_TYPE;
+    if (pub == NULL || !params(pub, &pr)) return LMS_E_TYPE;
+    if (msg == NULL && msglen > 0) return LMS_E_BAD;
     if (sig == NULL || siglen != (size_t)(8 + 32 + 32 * (unsigned)pr.p + 4 + 32 * (unsigned)pr.h))
         return LMS_E_LEN;
     q = rd32(sig);
@@ -77,7 +78,6 @@ int lms_verify(const uint8_t pub[LMS_PUB_LEN], const uint8_t *msg, size_t msglen
     if (rd32(sig + 4) != (pr.w == 4 ? 3u : 4u)) return LMS_E_TYPE;
     C = sig + 8; y = sig + 40; path = sig + 40 + 32u * pr.p + 4;
     if (rd32(sig + 40 + 32u * pr.p) != rd32(pub)) return LMS_E_TYPE;
-    if (q_out) *q_out = q;
     wr32(qb, q);
 
     /* Q = H(I || q || D_MESG || C || msg) */
@@ -132,5 +132,7 @@ int lms_verify(const uint8_t pub[LMS_PUB_LEN], const uint8_t *msg, size_t msglen
     }
     diff = 0;
     for (i = 0; i < 32; i++) diff |= (uint8_t)(tmp[i] ^ T1[i]);
-    return diff ? LMS_E_BAD : LMS_OK;
+    if (diff) return LMS_E_BAD;
+    if (q_out) *q_out = q;
+    return LMS_OK;
 }

@@ -54,6 +54,18 @@ def evidence(atom, alg, sig):
 def receipt(origin, checkpoint, cosigs, inclusion_path, leaf_index):
     return {1: origin, 2: checkpoint, 3: cosigs, 4: inclusion_path, 5: leaf_index}
 
+def ac1_receipt(log_id, operator_id, leaf_index, tree_size, root_hash, path, checkpoint, log_pk, log_sig):
+    """Canonical AC1 receipt map matching src/ac_cbor.h / src/ac_cbor.c byte-for-byte."""
+    return {1: log_id, 2: operator_id, 3: leaf_index, 4: tree_size, 5: root_hash,
+            6: list(path), 7: checkpoint, 8: log_pk, 9: log_sig}
+
+def ac1_bundle(tx_70, payload, evidences, receipts, pres_asserted=None):
+    """Canonical AC1 bundle map matching src/ac_cbor.h / src/ac_cbor.c byte-for-byte."""
+    d = {1: 2, 2: tx_70, 3: payload, 4: list(evidences), 5: list(receipts)}
+    if pres_asserted is not None:
+        d[6] = int(bool(pres_asserted))
+    return d
+
 def transition_bundle(tx_bytes, action_payload, evidences, rcpt, rationale=None, ceremony_ref=None):
     d = {1: 2, 2: tx_bytes, 3: action_payload, 4: evidences, 5: rcpt}
     if rationale is not None: d[6] = rationale

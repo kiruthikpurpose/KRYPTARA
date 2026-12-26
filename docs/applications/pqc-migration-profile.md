@@ -27,6 +27,14 @@ A migration is not an algorithm swap. It is two governed transitions, repeated p
 
 **Rule for operators:** install the replacement before retiring the old class, one custody group at a time. Never declare a class dead to make room.
 
+## Executed on the C kernel [M]
+
+`models/pqc_migration_exec.py` drives `src/ac_step.c` directly through a 3-group swap-in-place migration (`OEM2`, `OWN2`, `ESC2` swapped with holder co-signatures and witnessed evidence for `OWN2`/`ESC2`), verifying that:
+- swapping an active slot without its holder co-signature returns `AC_E_HOLDER (-4)`;
+- reusing an installed key hash returns `AC_E_DUPKEY (-5)`;
+- mid-migration ECC compromise (`{OWN2, ESC2, WIT}`) is refused by both `T1_OPERATE` and `T2_RECOVERY` (`AC_E_AUTH (-2)`);
+- C and the independent Python model agree on every line.
+
 ## Limits
 
-Reference 8-atom layout only. No timing, no fleet logistics (see SIM-02, the migration twin), no hazard rates. The dates are policy inputs.
+Reference 8-atom layout only. No timing, no fleet logistics (see SIM-02, the migration twin), no hazard rates. The dates are policy inputs. `models/pqc_migration.py` evaluates `lint.py` tables; `models/pqc_migration_exec.py` exercises `ac_step.c` state transitions with mock key-hash payloads (no real signature generation).

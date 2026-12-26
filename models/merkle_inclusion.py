@@ -202,8 +202,108 @@ def _tests():
     check("7-leaf: proof for idx 3 rejected against idx 4",
           not verify_inclusion_proof(lh, 4, n, path, root7))
 
-    print(f"RFC 9162 Merkle inclusion-proof failures={failures}")
+    # --- RFC 9162 section 2.1.2 consistency proofs (SUBPROOF / PROOF) ---
+    # Every valid pair (m, n) with 1 <= m <= n <= 16 must verify; extending/tampering must fail.
+    leaves16 = [f"entry-{i}".encode() for i in range(16)]
+    for n_sz in range(1, 17):
+        rn = tree_head(leaves16[:n_sz])
+        for m_sz in range(1, n_sz + 1):
+            rm = tree_head(leaves16[:m_sz])
+            cpath = consistency_proof(leaves16[:n_sz], m_sz)
+            if not verify_consistency_proof(m_sz, n_sz, rm, rn, cpath):
+                check(f"consistency ({m_sz}->{n_sz})", False)
+    check("RFC 9162 consistency proofs for all 1 <= m <= n <= 16 (136 pairs)", True)
+
+    # Consistency negative controls: tampered old root, tampered new root, tampered node,
+    # non-prefix tree (equivocating log fork at leaf 2).
+    rm5, rn11 = tree_head(leaves16[:5]), tree_head(leaves16[:11])
+    cp5_11 = consistency_proof(leaves16[:11], 5)
+    check("consistency 5->11: tampered old root rejected",
+          not verify_consistency_proof(5, 11, bytes([rm5[0] ^ 1]) + rm5[1:], rn11, cp5_11))
+    check("consistency 5->11: tampered new root rejected",
+          not verify_consistency_proof(5, 11, rm5, bytes([rn11[0] ^ 1]) + rn11[1:], cp5_11))
+    bad_cp = list(cp5_11); bad_cp[0] = bytes([bad_cp[0][0] ^ 1]) + bad_cp[0][1:]
+    check("consistency 5->11: tampered proof node rejected",
+          not verify_consistency_proof(5, 11, rm5, rn11, bad_cp))
+    forked = list(leaves16[:11]); forked[2] = b"EQUIVOCATED"
+    check("consistency 5->11: equivocating fork root rejected",
+          not verify_consistency_proof(5, 11, rm5, tree_head(forked), cp5_11))
+    check("consistency m > n rejected",
+          not verify_consistency_proof(12, 11, rm5, rn11, cp5_11))
+    check("consistency m == 0 rejected",
+          not verify_consistency_proof(0, 11, hashlib.sha256(b"").digest(), rn11, []))
+
+    print(f"RFC 9162 Merkle inclusion+consistency proof failures={failures}")
     return failures
+
+
+def subproof(m, hashes, b):
+    """RFC 9162 section 2.1.2 SUBPROOF(m, D[n], b)."""
+    n = len(hashes)
+    if m == n:
+        return [] if b else [mth_hashes(hashes)]
+    k = largest_pow2_lt(n)
+    if m <= k:
+        return subproof(m, hashes[:k], b) + [mth_hashes(hashes[k:])]
+    return subproof(m - k, hashes[k:], False) + [mth_hashes(hashes[:k])]
+
+
+def consistency_proof(leaves, m):
+    """Build RFC 9162 section 2.1.2 consistency proof PROOF(m, D[n]) for 1 <= m <= len(leaves)."""
+    n = len(leaves)
+    if not (1 <= m <= n):
+        raise ValueError("consistency proof requires 1 <= m <= n")
+    hashes = [leaf_hash(d) for d in leaves]
+    return subproof(m, hashes, True)
+
+
+def verify_consistency_proof(first, second, first_hash, second_hash, proof):
+    """RFC 9162 section 2.1.4.2 iterative consistency-proof verification.
+    Returns True iff `proof` proves tree `second` (head `second_hash`) is an append-only
+    extension of tree `first` (head `first_hash`)."""
+    if first == 0 or first > second:
+        return False
+    if len(first_hash) != 32 or len(second_hash) != 32:
+        return False
+    if any(len(node) != 32 for node in proof):
+        return False
+    if first == second:
+        return len(proof) == 0 and first_hash == second_hash
+    if len(proof) == 0:
+        return False
+
+    fn = first - 1
+    sn = second - 1
+    while fn & 1:
+        fn >>= 1
+        sn >>= 1
+
+    idx = 0
+    if fn != 0:
+        fr = sr = proof[0]
+        idx = 1
+    else:
+        # first is an exact power of two: first_hash itself is the initial subtree root.
+        if first & (first - 1):
+            fr = sr = proof[0]
+            idx = 1
+        else:
+            fr = sr = first_hash
+
+    for c in proof[idx:]:
+        if sn == 0:
+            return False
+        if (fn & 1) or (fn == sn):
+            fr = hash_children(c, fr)
+            sr = hash_children(c, sr)
+            while fn != 0 and not (fn & 1):
+                fn >>= 1
+                sn >>= 1
+        else:
+            sr = hash_children(sr, c)
+        fn >>= 1
+        sn >>= 1
+    return fr == first_hash and sr == second_hash and sn == 0
 
 
 if __name__ == "__main__":

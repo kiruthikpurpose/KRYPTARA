@@ -66,8 +66,11 @@ void sha256_init(sha256_ctx *c)
 
 void sha256_update(sha256_ctx *c, const uint8_t *p, size_t n)
 {
+    uint64_t n64 = (uint64_t)n;
+    uint32_t n_lo = (uint32_t)n64;
     uint32_t old = c->len_lo;
-    c->len_lo += (uint32_t)n;
+    c->len_hi += (uint32_t)(n64 >> 32);
+    c->len_lo = old + n_lo;
     if (c->len_lo < old) c->len_hi++;
     while (n) {
         size_t k = 64u - c->fill;

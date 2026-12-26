@@ -21,8 +21,41 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "src")
 CORE = ["ac_types.h", "ac_waist.h", "policy8.c", "policy8_prov.c", "kernel.c", "ac_step.c"]
 CORE_TUS = ["policy8.c", "policy8_prov.c", "kernel.c", "ac_step.c"]
+W2_FILES = [
+    "ac_evidence.h", "ac_evidence.c",
+    "ac_cbor.h", "ac_cbor.c",
+    "ac_provider_lms.h", "ac_provider_lms.c",
+    "ac_shake256.h", "ac_shake256.c",
+    "ac_provider_shake.h", "ac_provider_shake.c",
+    "ac_provider_slhdsa.h", "ac_provider_slhdsa.c",
+    "ac_provider_mldsa.h", "ac_provider_mldsa.c",
+    "ac_platform.h",
+    "ac_platform_mem.h", "ac_platform_mem.c",
+    "ac_catchup.h", "ac_catchup.c",
+    "ac_snapshot.h", "ac_snapshot.c",
+    "ac_waist_v2.h", "ac_waist_v2.c",
+]
+W2_TUS = [
+    "ac_evidence.c", "ac_cbor.c", "ac_provider_lms.c",
+    "ac_shake256.c", "ac_provider_shake.c",
+    "ac_provider_slhdsa.c", "ac_provider_mldsa.c",
+    "ac_platform_mem.c", "ac_catchup.c", "ac_snapshot.c", "ac_waist_v2.c",
+]
 SYSTEM_INCLUDES = {"stdint.h", "stddef.h", "string.h"}
 QUOTED_INCLUDES = set(CORE) | {"prototypes/c/sha256.h"}
+W2_QUOTED_INCLUDES = QUOTED_INCLUDES | set(W2_FILES) | {"prototypes/c/lms.h"}
+W2_ALLOWED_EXTERNS = {
+    "memset", "memcpy", "memcmp",
+    "sha256", "sha256_init", "sha256_update", "sha256_final",
+    "lms_verify",
+    "ac_shake256", "ac_shake256_init", "ac_shake256_absorb", "ac_shake256_final", "ac_shake256_squeeze",
+    "ac_tbl_monotone", "ac_tbl_within", "ac_tbl_project", "ac_tbl_dual_consistent", "ac_tbl_dual_init",
+    "ac_tbl_tighten", "ac_labels_valid", "ac_no_duplicate_keys",
+    "ac_expo_from_kinds", "ac_tbl_upper", "ac_tbl_lower", "ac_chain_hash",
+    "ac_engine_authorise", "ac_step", "ac_ack", "ac_msg_unused_fields_zero",
+    "ac_live_evidence_mask", "ac_tier_health_mask",
+    "ac_provider_v2_assumption", "ac_receipts_verify_pub01", "ac_verify_and_step",
+}
 BANNED = r"\b(malloc|calloc|realloc|free|alloca|printf|fprintf|sprintf|snprintf|vsnprintf|puts|putchar|scanf|sscanf|fopen|fclose|fread|fwrite|getchar|exit|abort|rand|srand|time|clock|gettimeofday|signal|setjmp|longjmp|qsort|errno|asm|__asm__)\b"
 ALLOWED_EXTERNS = {"memset", "memcpy", "memcmp", "sha256_init", "sha256_update", "sha256_final"}
 STACK_BUDGET = 1024    # bytes, deepest static call chain, host x86-64 -O2 (not target silicon)
@@ -104,6 +137,66 @@ def abi():
         if r.returncode: fail("R8", "ABI probe does not build: " + r.stderr.strip()); return None
         return subprocess.run([exe], capture_output=True, text=True).stdout
 
+def check_w2():
+    """Companion purity/fitness gate (R1-R6) for the W2 evidence/CBOR/provider layer, if present."""
+    present = [f for f in W2_FILES if os.path.exists(os.path.join(SRC, f))]
+    if not present:
+        return
+    w2_bad = len(failures)
+    for f in present:
+        raw = open(os.path.join(SRC, f)).read()
+        for m in re.finditer(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', raw, re.M):
+            kind, name = m.groups()
+            if (kind == "<" and name not in SYSTEM_INCLUDES) or (kind == '"' and name not in W2_QUOTED_INCLUDES):
+                fail("W2-R1", f"{f} includes {kind}{name}")
+        for m in re.finditer(BANNED, strip(raw)):
+            fail("W2-R2", f"{f} uses '{m.group(0)}'")
+    worst = {}
+    with tempfile.TemporaryDirectory() as d:
+        for tu in [t for t in W2_TUS if os.path.exists(os.path.join(SRC, t))]:
+            o = os.path.join(d, tu + ".o")
+            r = build(tu, o, ["-I", SRC, "-U_FORTIFY_SOURCE", "-D_FORTIFY_SOURCE=0", "-fcallgraph-info=su", "-fstack-usage"])
+            if r.returncode != 0:
+                fail("W2-R3", f"{tu} does not build clean: {r.stderr.strip().splitlines()[0] if r.stderr.strip() else 'error'}")
+                continue
+            nm = subprocess.run(["nm", o], capture_output=True, text=True).stdout.splitlines()
+            data = [l for l in nm if len(l.split()) == 3 and l.split()[1] in "dDbBsSgGcC"]
+            if data:
+                fail("W2-R4", f"{tu} has mutable data symbols: {[l.split()[2] for l in data]}")
+            ext = {l.split()[-1] for l in nm if l.split()[-2:-1] == ["U"]}
+            if ext - W2_ALLOWED_EXTERNS:
+                fail("W2-R5", f"{tu} references unexpected symbols {sorted(ext - W2_ALLOWED_EXTERNS)}")
+            o0 = os.path.join(d, tu + ".O0.o")
+            r0 = build(tu, o0, ["-I", SRC, "-O0", "-fcallgraph-info=su"])
+            graph, frames = {}, {}
+            ci = open(os.path.join(d, tu + ".O0.ci")).read() if r0.returncode == 0 else ""
+            for m in re.finditer(r'edge: \{ sourcename: "([^"]+)" targetname: "([^"]+)"', ci):
+                graph.setdefault(m.group(1), set()).add(m.group(2))
+            for l in open(os.path.join(d, tu + ".su")):
+                p = l.rstrip("\n").split("\t")
+                if len(p) >= 3:
+                    frames[p[0].split(":")[-1]] = int(p[1])
+            state = {}
+            def dfs(n, path):
+                state[n] = 1
+                for m in graph.get(n, ()):
+                    if state.get(m) == 1:
+                        fail("W2-R6", f"{tu}: recursion {' -> '.join(path + [n, m])}")
+                        continue
+                    if m not in state:
+                        dfs(m, path + [n])
+                state[n] = 2
+            for n in list(graph):
+                if n not in state:
+                    dfs(n, [])
+            def depth(n, seen=()):
+                return frames.get(n, 0) + max([depth(m, seen + (n,)) for m in graph.get(n, ()) if m not in seen] or [0])
+            for n in frames:
+                worst[n] = depth(n)
+    if len(failures) == w2_bad:
+        mx = max(worst.values()) if worst else 0
+        ok("W2", f"{len(present)} files pass R1-R6 (deepest host static chain {mx} B; no mutable globals, no recursion)")
+
 def main():
     update = "--update-lock" in sys.argv
     print("architecture fitness checks (kernel core)")
@@ -117,6 +210,7 @@ def main():
     chain = max(worst.values()) if worst else 0
     if chain > STACK_BUDGET: fail("R7", f"deepest static call chain {chain} B exceeds the {STACK_BUDGET} B budget")
     else: ok("R7", f"deepest static call chain {chain} B (host x86-64, budget {STACK_BUDGET} B; not target silicon)")
+    check_w2()
     probe = abi()
     lock = os.path.join(SRC, "waist-v1.abi")
     if probe is not None:

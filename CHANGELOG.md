@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-26: round 3 adversarial audit, W2 evidence boundary, and theory extensions
+- **Security & math fixes (`F-R3-01`..`F-R3-06`):**
+  - Fixed downward-closure and symmetry bug in pairwise-excluded fault structures (`src/policy8_prov.c` `covered()`, `models/step_model.py`, `models/lint.py`). Previously `nf=2, k=2, excl={(0,1)}` produced `U=ALL_ONES` and `Lo=0`, and isolated classes were unblocked. Verified exhaustively across 225 exclusion graphs (`models/adversary_theory.py`, CLM-77), `fixcheck.c` AF–AG, `step_test.c` L4, and `fuzz_policy8.c` (200k iterations with non-NULL `excl` + soundness/liveness assertions). Zero impact on `tests/vectors/waist-v1.txt`.
+  - Added full `ac_tbl_dual_consistent` check across all tiers in `src/ac_step.c` so a bit flip at `S' != S` fails closed with `AC_E_STATE` (`step_test.c` L2).
+  - Added `UINT32_MAX` wraparound guards on `seq`/`epoch` in `src/ac_step.c`, `models/step_model.py`, and `src/prototypes/c/fs_core.c` (`step_test.c` L3); fixed 64-bit length truncation in `src/prototypes/c/sha256.c` and deferred `*q_out` write in `src/prototypes/c/lms.c` until `LMS_OK`.
+  - Fixed `scripts/ac_ceremony.py` label encoding (bitmasks with width checks, `family:*` excluded from caller-declared bits per ADR-002) and added `detect_shared_dependencies` for shared HSM/wrapping-key/duplicate-key detection (CLM-49).
+  - Hardened `scripts/stack_analysis.sh` (removed brittle `covered.part` grep, added `ac_step.c` top frames).
+- **New W2 evidence boundary (`src/ac_evidence.h`, `src/ac_evidence.c`, ADR-042 Proposed):**
+  - Sits above frozen W1 without altering `src/waist-v1.abi` or `tests/vectors/waist-v1.txt`. Rejects non-canonical unused message fields, filters absent/retired atoms (closing `F-R3-02` for W2 callers), enforces exact post-retirement interval liveness via `ac_tier_health_mask` (closing `F-R3-03` for W2 callers), binds signatures to `SHA-256(pk)` and domain-separated `AC1_TBS`, and implements iterative RFC 9162 §2.1.1 inclusion proofs + canonical `AC1_CKPT` + Sybil-key guard (`REQ-PUB-01`). Verified by `tests/evidence_test.c` and `models/evidence_check.py` (588 C/Python cases, 0 mismatches, CLM-78).
+- **Verification & standards updates:**
+  - Extended `models/merkle_inclusion.py` with RFC 9162 §2.1.2/2.1.4.2 consistency proofs (136 pairs + negative controls, CLM-48).
+  - Added `models/c2sp_checkpoint.py`: C2SP `signed-note`/`tlog-checkpoint` strict parser, Ed25519 `0x04` signature verification (`cryptography`), ML-DSA-44 `0x06` key-ID support, and multi-log `REQ-PUB-01` checks (CLM-80).
+  - Added `models/pqc_migration_exec.py` driving `src/ac_step.c` through a 3-group swap-in-place PQC migration (CLM-81).
+  - Added `models/adversary_theory.py` and `docs/theory/adversary-structure-extensions.md` (downward closure, simplicial-complex antichains, exact class-retirement counterexample, temporal cumulative break, and OQ-14 comparison matrix, CLM-77, CLM-82).
+  - Reconciled `docs/specifications/wire-format-vectors.md` discrepancies (`AC1_*` vs legacy tags, 70 B vs 112 B, single vs `>=2` receipts); updated `Q6`/`Q15` and `standards-mapping.md` with verified Dec 2026 standards (FIPS 205 SHA-256/SHA-512 split, C2SP `0x06` ML-DSA-44, SCITT RFC 9942/9943/10103, Composite ML-DSA RFC 10073/10082).
+  - Wired steps `[39]`–`[42]` into `scripts/run_all_checks.sh` (with `EXIT` cleanup trap). Mutation testing: `policy8.c` + `policy8_prov.c` 48/48 detectable killed (100%, 1 equivalent, CLM-40); `ac_step.c` 125/125 detectable killed (100%, 7 equivalent, CLM-68), closing a deterministic `REQ-TIER-02` `|| -> &&` test gap (`step_test.c` L5).
+- **Real LMS-SHA256 provider, canonical CBOR decoder, and W2 fitness gate (Slice 2 completion on host):**
+  - Added `src/ac_provider_lms.h/.c`: wraps `src/prototypes/c/lms.c` behind `ac_sig_ops_t` and adds the versioned v2 assumption registry (`ac_provider_v2_assumption`, splitting SLH-DSA SHA2-128 / 192-256 / SHAKE and marking ML-DSA/ML-KEM `LATTICE | H_SHAKE`).
+  - Added `src/ac_cbor.h/.c`: strict, zero-allocation, zero-recursion RFC 8949 §4.2.1 canonical CBOR decoder and AC1 bundle projection (`models/wire_format.py` `ac1_bundle`/`ac1_receipt`), fuzzed with 200,000 iterations under ASan+UBSan (`tests/fuzz_cbor.c`, 0 failures, CLM-83).
+  - Added `tests/lms_e2e_test.c` and `models/lms_e2e_check.py`: end-to-end real RFC 8554 LMS-SHA256 + RFC 9162 Merkle inclusion proofs + canonical CBOR -> W2 -> W1 (6/6 pass, ASan+UBSan clean, CLM-84).
+  - Extended `scripts/arch_check.py` to enforce R1–R6 on W2 files alongside W1 R1–R8; wired steps `[43]`–`[44]` into `scripts/run_all_checks.sh`.
+- **Remaining Slice 3/4, providers, W3, and waist-v2 code added (compile-checked only; full runs deferred, CLM-85):**
+  - Added `src/ac_shake256.h/.c` (FIPS 202 Keccak-f[1600]/SHAKE256), `src/ac_provider_shake.h/.c` (SP 800-208 LMS-SHAKE256 verify-only), `src/ac_provider_slhdsa.h/.c` (FIPS 205 parameter metadata + fail-closed backend adapter), `src/ac_provider_mldsa.h/.c` (FIPS 204 parameter metadata + fail-closed backend adapter), `src/ac_platform.h` (W3 platform HAL contract), `src/ac_catchup.h/.c` (`ac_stale_gate`, `ac_catch_up`, `ac_declare_class_dead`, `ac_label_declare`), `src/ac_snapshot.h/.c` (ping-pong A/B flash snapshot journal for `ac_ctx_t`), `src/ac_waist_v2.h/.c` (opt-in hardened `ac_step_v2` leaving W1 untouched), and `tests/test_slice3_4.c`.
+  - Extended `models/c2sp_checkpoint.py` with `format_mldsa44_cosigned_subtree`, `verify_mldsa44_cosignatures` (`0x06`), and local Proposed hash-based `verify_lms_sha256_cosignatures` (`0x71`).
+  - Fixed hardcoded `"23 current REQ- rows"` string in `scripts/reconcile_legacy_requirements.py`.
+
 ## 2026-11-09: initial repository
 - Imported research archive S01–S11, legacy blueprints Rev 1–4, working streams.
 - Sliced Rev 4 into 18 topic documents (`scripts/build_docs_from_rev4.py`).

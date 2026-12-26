@@ -95,7 +95,7 @@ def main():
         f.write("# Legacy requirements reconciliation (next-work item 4)\n\n")
         f.write("**Machine-generated** by `scripts/reconcile_legacy_requirements.py` -- a mechanical "
                 "keyword-overlap first pass over all 221 `FR-`/`NFR-` rows in "
-                "`research-archive/streams/R_requirements.md` against the 23 current `REQ-` rows in "
+                f"`research-archive/streams/R_requirements.md` against the {len(req_rows)} current `REQ-` rows in "
                 "`docs/specifications/requirements.md`. This classifies, it does not verify: a "
                 "LIKELY-COVERED match is a keyword-overlap score, not a confirmed semantic match, and "
                 "every GAP-CANDIDATE still needs a human decision (new REQ-/ADR, explicit waiver, or "

@@ -2,6 +2,7 @@
 # Reproduces every computed claim in the repository that can run on a laptop. Exit non-zero on any failure.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"; BUILD="$ROOT/build"; mkdir -p "$BUILD"
+trap 'rm -f "$ROOT/models/p8test" "$ROOT/models/kernel_test" "$ROOT/models/step_test" "$ROOT/models/evidence_test" "$ROOT/models/lms_e2e_test"' EXIT
 echo "== [1] interval theorem + class-count law (models/interval.py)";      (cd models && python3 interval.py)
 echo "== [1b] exhaustive (not random) check, n=3,4, all monotone functions x all k<=2 fault structures (models/exhaustive_small.py)"
 (cd models && python3 exhaustive_small.py)
@@ -74,4 +75,28 @@ echo "== [37] architecture fitness checks on the kernel core, and their negative
 python3 scripts/arch_check.py && python3 scripts/arch_check.py --self-test
 echo "== [38] repository health: docs, claims, register ids, commands, README numbers, model/C constants, licence (scripts/health_check.py)"
 python3 scripts/health_check.py && python3 scripts/health_check.py --self-test
+echo "== [39] adversary-structure extensions, downward-closure exhaustive check, OQ-14 matrix (models/adversary_theory.py)"
+(cd models && python3 adversary_theory.py)
+echo "== [40] C2SP signed-note / tlog-checkpoint / Ed25519 + ML-DSA-44 key-ID verification (models/c2sp_checkpoint.py)"
+(cd models && python3 c2sp_checkpoint.py)
+echo "== [41] W2 evidence boundary and iterative RFC 9162 verifier C vs Python (src/ac_evidence.c, tests/evidence_test.c)"
+gcc -O2 -std=c99 -Wall -Wextra -I src -o "$BUILD/evidence_test" tests/evidence_test.c && "$BUILD/evidence_test" self
+if gcc -fsanitize=address,undefined -x c -c -o /dev/null tests/evidence_test.c -I src 2>/dev/null; then
+  gcc -O1 -fsanitize=address,undefined -I src -o "$BUILD/evidence_test_asan" tests/evidence_test.c && "$BUILD/evidence_test_asan" self
+fi
+cp "$BUILD/evidence_test" models/evidence_test; (cd models && python3 evidence_check.py); rm -f models/evidence_test
+echo "== [42] end-to-end PQC swap-in-place migration on real C kernel (models/pqc_migration_exec.py)"
+cp "$BUILD/step_test" models/step_test; (cd models && python3 pqc_migration_exec.py); rm -f models/step_test
+echo "== [43] strict canonical CBOR decoder fuzz harness, 200,000 iterations (src/ac_cbor.c, tests/fuzz_cbor.c)"
+gcc -O2 -std=c99 -Wall -Wextra -I src -o "$BUILD/fuzz_cbor" tests/fuzz_cbor.c && "$BUILD/fuzz_cbor"
+if gcc -fsanitize=address,undefined -x c -c -o /dev/null tests/fuzz_cbor.c -I src 2>/dev/null; then
+  gcc -O1 -fsanitize=address,undefined -I src -o "$BUILD/fuzz_cbor_asan" tests/fuzz_cbor.c && "$BUILD/fuzz_cbor_asan"
+fi
+echo "== [44] real RFC 8554 LMS-SHA256 + RFC 9162 + canonical CBOR end-to-end W2->W1 (models/lms_e2e_check.py)"
+gcc -O2 -std=c99 -Wall -Wextra -I src -o "$BUILD/lms_e2e_test" tests/lms_e2e_test.c
+cp "$BUILD/lms_e2e_test" models/lms_e2e_test; (cd models && python3 lms_e2e_check.py); rm -f models/lms_e2e_test
+echo "== [45] Slice-3/4 modules: SHAKE256, LMS-SHAKE256, SLH-DSA/ML-DSA adapters, catch-up, snapshot, waist-v2 (tests/test_slice3_4.c)"
+gcc -O2 -std=c99 -Wall -Wextra -Werror -I src -o "$BUILD/test_slice3_4" tests/test_slice3_4.c && "$BUILD/test_slice3_4"
+echo "== [46] Exhaustive power-cut tear sweep over ac_snapshot.c + W3 NOR-flash port (tests/test_ac_powerfail.c)"
+gcc -O2 -std=c99 -Wall -Wextra -Werror -I src -o "$BUILD/test_ac_powerfail" tests/test_ac_powerfail.c && "$BUILD/test_ac_powerfail"
 echo "ALL CHECKS COMPLETED"

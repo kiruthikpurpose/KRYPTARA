@@ -52,7 +52,9 @@ int ac_labels_valid(const uint8_t kind[8], const uint32_t lab[8], uint8_t presen
 static const uint32_t AC_PROVIDER_ASSUMPTION[AC_PROVIDER_COUNT] = {
     0x01, /* 0: LMS/HSS over SHA-256   -> family H1 */
     0x02, /* 1: LMS/HSS over SHAKE256  -> family H2 */
-    0x04, /* 2: SLH-DSA (SHA2 or SHAKE parameter set folded into the same family bit as its base hash) */
+    0x04, /* 2: SLH-DSA (generic legacy ID; FIPS 205 SHA2-128s/f use SHA-256, 192/256 mix SHA-256/512,
+           *    and SHAKE-* sets use SHAKE256 -- kept as 0x04 here until a versioned provider table
+           *    splits SHA2 vs SHAKE IDs so existing callers see no silent change; see ADR-042) */
     0x08, /* 3: ML-KEM-768 (enrolment only, not a SIG atom; included for completeness) */
 };
 uint32_t ac_derive_assumption_label(unsigned provider_id) {
@@ -90,23 +92,24 @@ int ac_no_duplicate_keys(const uint8_t kind[8], const ac_key_hash_t key[8], uint
     return 1;
 }
 
-/* Unions of exactly k (0,1,2) distinct fault classes; excl[a] bit b excludes the pair (a,b). */
+/* Unions of up to k (0,1,2) distinct fault classes containing no excluded pair;
+ * excl[a] bit b (or excl[b] bit a, checked symmetrically) excludes the simultaneous pair (a,b).
+ * Downward closure: excluding a pair (a,b) never excludes class a or class b failing alone, so
+ * k == 2 checks every singleton f[a] as well as every non-excluded pair (a,b). */
 static unsigned covered(unsigned m, const uint8_t *f, unsigned nf, unsigned k, uint8_t extra,
                         const uint32_t *excl, int want_subset) {
     /* want_subset=1: is m a subset of some union?  want_subset=0: does m contain the complement of some union? */
-    if (k == 0) {
+    if (k == 0 || nf == 0) {
         uint8_t u = extra;
         return want_subset ? ((m & ~u & 0xffu) == 0) : ((~u & 0xffu & ~m) == 0);
     }
     for (unsigned a = 0; a < nf; a++) {
-        if (k == 1) {
-            uint8_t u = f[a] | extra;
-            if (want_subset ? ((m & ~u & 0xffu) == 0) : ((~u & 0xffu & ~m) == 0)) return 1;
-            continue;
-        }
+        uint8_t u1 = f[a] | extra;
+        if (want_subset ? ((m & ~u1 & 0xffu) == 0) : ((~u1 & 0xffu & ~m) == 0)) return 1;
+        if (k == 1) continue;
         for (unsigned b = a + 1; b < nf; b++) {
-            if (excl && (excl[a] >> b & 1u)) continue;
-            uint8_t u = f[a] | f[b] | extra;
+            if (excl && (((excl[a] >> b) | (excl[b] >> a)) & 1u)) continue;
+            uint8_t u = u1 | f[b];
             if (want_subset ? ((m & ~u & 0xffu) == 0) : ((~u & 0xffu & ~m) == 0)) return 1;
         }
     }

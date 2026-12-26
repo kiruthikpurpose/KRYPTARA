@@ -21,7 +21,7 @@ import sys, os, json, hmac, hashlib, binascii
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models"))
 from wire_format import encode_canonical
 
-LOCKED_LABEL_BITS = {"group": 16, "site": 24}   # matches ac_labels_valid's bits 16..23 convention
+LOCKED_LABEL_BITS = {"group": (16, 8), "site": (24, 4), "infra": (28, 3)}  # (shift, width) per mathematical-foundations.md 3.1
 
 def custody_graph_digest(graph):
     """graph: list of {holder, key_id, hsm, wrapped_by, labels: {kind: value}}. Canonical CBOR
@@ -30,22 +30,55 @@ def custody_graph_digest(graph):
     canon = encode_canonical(graph)
     return hashlib.sha256(canon).digest(), canon
 
+def detect_shared_dependencies(graph):
+    """Surface undeclared common-cause dependencies across distinct custody groups:
+    shared HSM model/instance, shared wrapping key, or duplicate key_id. Returns a dict mapping
+    dependency key -> sorted list of holder/key_id entries sharing it across >=2 groups."""
+    by_dep = {}
+    for i, entry in enumerate(graph):
+        grp = entry.get("labels", {}).get("group")
+        ident = entry.get("key_id", f"atom{i}")
+        for field in ("hsm", "wrapped_by", "key_id"):
+            val = entry.get(field)
+            if not val:
+                continue
+            by_dep.setdefault((field, val), []).append((grp, ident))
+    shared = {}
+    for (field, val), members in sorted(by_dep.items()):
+        distinct_groups = {g for g, _ in members}
+        if field == "key_id" and len(members) > 1:
+            shared[f"{field}:{val}"] = sorted(ident for _, ident in members)
+        elif len(distinct_groups) >= 2:
+            shared[f"{field}:{val}"] = sorted(ident for _, ident in members)
+    return shared
+
 def derive_label_declaration(graph, digest):
     """Builds the label-declaration object per docs/specifications/wire-format-vectors.md's CDDL:
-    {1: [atom-decl...], 2: {label_name: bit}, 3: [out-of-scope pairs], 4: custody-graph-digest}."""
+    {1: [atom-decl...], 2: {label_name: bit_index}, 3: [out-of-scope pairs], 4: custody-graph-digest}.
+    Encodes group/site/infra labels as BITMASKS (1 << idx) within their assigned bit ranges.
+    Assumption labels (family:*) are intentionally EXCLUDED from declared_bits (REQ-EVD-02 / ADR-002:
+    assumption bits are derived by the device from verifier alg_id, never caller-declared)."""
     atom_decls = []
     label_names = {}
-    next_bit = 0
+    next_bit = {k: 0 for k in LOCKED_LABEL_BITS}
     for i, entry in enumerate(graph):
         kind = 1  # SIG, matching ac_labels_valid's convention (kind 1 = SIG)
         declared_bits = 0
         for label_kind, value in sorted(entry.get("labels", {}).items()):
+            if label_kind not in LOCKED_LABEL_BITS:
+                # Assumption/family labels must come from device verifier descriptor (alg_id), not declared bits.
+                continue
+            shift, width = LOCKED_LABEL_BITS[label_kind]
             name = f"{label_kind}:{value}"
             if name not in label_names:
-                label_names[name] = next_bit
-                next_bit += 1
-            declared_bits |= (label_names[name] & 0xff) << LOCKED_LABEL_BITS.get(label_kind, 16)
-        atom_decls.append({1: kind, 2: i, 3: declared_bits, 4: digest})
+                idx = next_bit[label_kind]
+                if idx >= width:
+                    raise ValueError(f"too many distinct {label_kind} labels (max {width})")
+                label_names[name] = shift + idx
+                next_bit[label_kind] += 1
+            declared_bits |= 1 << label_names[name]
+        alg_id = int(entry.get("alg_id", 0))
+        atom_decls.append({1: kind, 2: alg_id, 3: declared_bits, 4: digest})
     return {1: atom_decls, 2: label_names, 3: [], 4: digest}
 
 def sign_placeholder(data, key):
@@ -99,6 +132,31 @@ def _tests():
 
         record_bytes = capture(gpath, kpath)
         check("A: capture produces a nonempty canonical record", len(record_bytes) > 0)
+
+        # F: label encoding uses bitmasks in the right field ranges and excludes family:* (REQ-EVD-02)
+        dg, _ = custody_graph_digest(graph)
+        decl_obj = derive_label_declaration(graph, dg)
+        b0, b1 = decl_obj[1][0][3], decl_obj[1][1][3]
+        check("F: group labels are distinct non-zero bitmasks in bits 16..23 (no family leakage)",
+              ((b0 >> 16) & 0xff) != 0 and ((b1 >> 16) & 0xff) != 0 and b0 != b1
+              and (b0 & 0xffff) == 0 and (b1 & 0xffff) == 0
+              and "family:H1" not in decl_obj[2] and "family:H2" not in decl_obj[2])
+        # G: shared HSM / wrapping-key detection across distinct custody groups
+        shared_graph = [
+            {"holder": "OEM-1", "key_id": "k1", "hsm": "VendorX", "wrapped_by": "KEK-S", "labels": {"group": "OEM"}},
+            {"holder": "OWN-1", "key_id": "k2", "hsm": "VendorX", "wrapped_by": "KEK-S", "labels": {"group": "OWN"}},
+        ]
+        sh = detect_shared_dependencies(shared_graph)
+        check("G: shared HSM and wrapping key across distinct groups detected",
+              "hsm:VendorX" in sh and "wrapped_by:KEK-S" in sh and not detect_shared_dependencies(graph))
+        # H: overflow beyond group field capacity (8 bits) raises ValueError instead of colliding
+        over_graph = [{"holder": f"H{i}", "key_id": f"k{i}", "labels": {"group": f"G{i}"}} for i in range(9)]
+        overflow_rejected = False
+        try:
+            derive_label_declaration(over_graph, dg)
+        except ValueError:
+            overflow_rejected = True
+        check("H: more than 8 distinct group labels rejected (no silent bit collision)", overflow_rejected)
 
         try:
             import cbor2

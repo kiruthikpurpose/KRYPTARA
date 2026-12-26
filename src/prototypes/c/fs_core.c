@@ -79,6 +79,8 @@ fs_err fs_command_eval(const fs_state *st, const uint8_t m[FS_CMD_LEN],
     } else return FS_E_PARSE;
 
     if (rb32(m + 8) != st->epoch) return FS_E_REPLAY;
+    /* Refuse before reaching fs_journal's invalid sentinel (0xffffffffu) or wrapping to 0. */
+    if (st->epoch >= 0xfffffffeu) return FS_E_REPLAY;
     e = fs_parse_bundle(bundle, blen, sr, &n);
     if (e != FS_OK) return e;
     if (n < FS_QUORUM_MIN) return FS_E_QUORUM;

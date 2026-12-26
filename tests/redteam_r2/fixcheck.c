@@ -108,4 +108,26 @@ int main(){ ac_tbl_t U,L; uint8_t f[3]={1,2,4}; int bad=0;
  { uint8_t kd4[8]={1,1,1,0,0,0,0,0}; ac_key_hash_t kh4[8]={0};
    kh4[0].h[0]=0xBB; kh4[1].h[0]=0xBB; kh4[2].h[0]=0xCC;        /* atom0(absent)=atom1's hash; atom1!=atom2 */
    bad += ac_no_duplicate_keys(kd4, kh4, 0x06) != 1; }          /* AC: present=0x06 (atoms1,2 only); atoms1,2 differ -> no duplicate */
+ /* AF (audit BUG-1): downward closure and symmetry of pairwise exclusions `excl` in
+  * ac_tbl_upper/ac_tbl_lower. Excluding a simultaneous pair (a,b) must never exclude class a or b
+  * failing alone, and excl[b] bit a must behave identically to excl[a] bit b. */
+ { uint8_t f2[2]={1,2}; uint32_t ex2[16]={0}; ex2[0]=1u<<1;
+   bad += ac_tbl_upper(&U, f2, 2, 2, 0, ex2) != 0;
+   bad += tb(&U, 0) != 0 || tb(&U, 1) != 0 || tb(&U, 2) != 0 || tb(&U, 3) != 1;   /* AF1: singletons safe-blocked, pair allowed */
+   bad += ac_tbl_lower(&L, f2, 2, 2, 0, ex2) != 0;
+   bad += tb(&L, 0xfc) != 0 || tb(&L, 0xfd) != 1 || tb(&L, 0xfe) != 1 || tb(&L, 0xff) != 1; /* AF2: must survive each singleton loss (8-bit universe) */
+   uint8_t f3[3]={1,2,4}; uint32_t ex3[16]={0}; ex3[0]=(1u<<1)|(1u<<2);           /* class 0 isolated from all pairs */
+   bad += ac_tbl_upper(&U, f3, 3, 2, 0, ex3) != 0;
+   bad += tb(&U, 1) != 0;                                                         /* AF3: isolated class 0 alone still blocked */
+   bad += tb(&U, 3) != 1 || tb(&U, 5) != 1;                                       /* AF4: excluded pairs (0,1) and (0,2) allowed */
+   uint32_t exs[16]={0}; exs[1]=1u<<0;                                            /* lower-triangle excl[1] bit 0 */
+   bad += ac_tbl_upper(&U, f3, 3, 2, 0, exs) != 0;
+   bad += tb(&U, 3) != 1 || tb(&U, 5) != 0 || tb(&U, 6) != 0;                     /* AF5: symmetric exclusion matches upper triangle */
+ }
+ /* AG: nf == 0 with k == 1 -> treated as 0 classes (only extra covered). */
+ { bad += ac_tbl_upper(&U, f, 0, 1, 0x01, 0) != 0;
+   bad += tb(&U, 0) != 0 || tb(&U, 1) != 0 || tb(&U, 2) != 1;
+   bad += ac_tbl_lower(&L, f, 0, 0, 0x01, 0) != 0;
+   bad += tb(&L, 0xfe) != 1 || tb(&L, 0x7e) != 0;
+ }
  printf("fixcheck failures=%d\n",bad); return bad;}

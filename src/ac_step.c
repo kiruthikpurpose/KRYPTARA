@@ -134,6 +134,8 @@ ac_status_t ac_step(ac_ctx_t *c, const ac_msg_t *m, ac_effects_t *out, size_t *n
     memset(out, 0, sizeof *out);
     if (needed) *needed = AC_MAX_INTENTS;
     if (c->version != AC_WAIST_VERSION) return reject(out, AC_E_STATE);
+    for (unsigned i = 0; i < AC_TIER_N; i++)
+        if (!ac_tbl_dual_consistent(&c->eng.tier[i])) return reject(out, AC_E_STATE);
 
     if (m->kind == AC_MSG_BOOT) {
         if (!ac_image_bootable(c->committed, m->digest, c->have_commit)) return reject(out, AC_E_IMAGE);
@@ -195,8 +197,10 @@ ac_status_t ac_step(ac_ctx_t *c, const ac_msg_t *m, ac_effects_t *out, size_t *n
             return reject(out, AC_E_NOCLASS);
         break;
     default: /* ADVANCE_EPOCH */
+        if (c->epoch == UINT32_MAX) return reject(out, AC_E_STATE);
         break;
     }
+    if (c->seq == UINT32_MAX) return reject(out, AC_E_STATE);
 
     /* Apply. From here nothing can fail. */
     uint8_t tx[AC_TX_LEN];

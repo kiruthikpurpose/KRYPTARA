@@ -1,26 +1,33 @@
 #!/usr/bin/env bash
 # Item 20 (50-things list), partial: static worst-case stack analysis via gcc -fstack-usage. [M]
-# This is a HOST build (x86, -O2), not the target Cortex-M0+/M33 -fstack-usage output -- frame
-# sizes differ by ISA and register count, so these numbers do not replace a target-compiler
-# measurement. What IS real and target-independent: the CALL GRAPH shape (which function calls
-# which), which bounds the worst-case call-chain depth regardless of per-frame byte counts.
+# Host build (x86-64, -O2), not target Cortex-M0+/M33 -fstack-usage output -- frame sizes differ
+# by ISA and register count. Call-graph shape and absence of dynamic frames are target-independent.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
 BUILD="$ROOT/build"; mkdir -p "$BUILD"
-gcc -O2 -fstack-usage -c src/policy8.c -o "$BUILD/policy8_stack.o"
+gcc -std=c99 -O2 -fstack-usage -I src -c src/policy8.c -o "$BUILD/policy8_stack.o"
 SU="$BUILD/policy8_stack.su"
 
-echo "Per-function worst-case frame size (host x86-64, gcc -O2 -- NOT target silicon):"
-cat "$SU" | sed 's/^src\/policy8.c://'
+echo "Per-function worst-case frame size (policy8.c, host x86-64, gcc -O2 -- NOT target silicon):"
+sed 's|^src/policy8.c:||' "$SU"
+
+upper_f=$(awk -F'\t' '$1 ~ /ac_tbl_upper$/ {print $2; exit}' "$SU")
+cov_f=$(awk -F'\t' '$1 ~ /covered(\.|$)/ {if ($2 > m) m = $2} END {print m+0}' "$SU")
+ki_f=$(awk -F'\t' '$1 ~ /ac_key_install_authorised$/ {print $2; exit}' "$SU")
+auth_f=$(awk -F'\t' '$1 ~ /[: ]ac_tbl_authorises$/ {print $2; exit}' "$SU")
+upper_f=${upper_f:-0}; ki_f=${ki_f:-0}; auth_f=${auth_f:-0}
+upper_chain=$(( upper_f + cov_f ))
 
 echo
-echo "Call-chain analysis (static, from source, not from the .su file alone):"
-echo "  ac_tbl_upper -> covered(): $(grep ac_tbl_upper "$SU" | awk '{print $2}')B + $(grep 'covered.part' "$SU" | awk '{print $2}')B = $(( $(grep ac_tbl_upper "$SU" | awk '{print $2}') + $(grep 'covered.part' "$SU" | awk '{print $2}') ))B (deepest chain found)"
-echo "  ac_key_install_authorised -> ac_tbl_authorises: $(grep ac_key_install_authorised "$SU" | awk '{print $2}')B + $(grep '[^_]ac_tbl_authorises' "$SU" | awk '{print $2}')B"
+echo "Call-chain analysis (static, host x86-64):"
+echo "  ac_tbl_upper -> covered(): ${upper_f}B + ${cov_f}B = ${upper_chain}B (deepest chain found)"
+echo "  ac_key_install_authorised -> ac_tbl_authorises: ${ki_f}B + ${auth_f}B = $(( ki_f + auth_f ))B"
 echo
-echo "Comparison to docs/specifications/resource-estimates.md's existing claim (88 B, M33-targeted, pre-dating this session's additions):"
-upper_chain=$(( $(grep ac_tbl_upper "$SU" | awk '{print $2}') + $(grep 'covered.part' "$SU" | awk '{print $2}') ))
+echo "Comparison to docs/specifications/resource-estimates.md (88 B, M33-targeted, pre-hardening):"
 echo "  host x86-64 deepest chain measured here: ${upper_chain} B"
-echo "  NOTE: this is a different ISA/compiler than the documented M33 figure; the two numbers are"
-echo "  not directly comparable, and this script does not claim to supersede the M33 estimate --"
-echo "  it only confirms a chain of this approximate shape/depth exists and gives a host-measured bound."
+echo "  NOTE: different ISA/compiler than M33; does not supersede or validate the M33 figure."
+
+gcc -std=c99 -O2 -fstack-usage -I src -c src/ac_step.c -o "$BUILD/ac_step_stack.o"
+echo
+echo "Top frames in ac_step.c (host x86-64, gcc -O2 -- full call-chain bound checked by arch_check.py R7):"
+sort -k2 -n -r "$BUILD/ac_step_stack.su" | head -8 | sed 's|^src/||; s|^prototypes/||'

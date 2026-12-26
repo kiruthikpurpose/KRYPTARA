@@ -2,7 +2,7 @@
 
 **Machine-generated** by `scripts/reconcile_legacy_requirements.py` -- a mechanical keyword-overlap first pass over all 221 `FR-`/`NFR-` rows in `research-archive/streams/R_requirements.md` against the 23 current `REQ-` rows in `docs/specifications/requirements.md`. This classifies, it does not verify: a LIKELY-COVERED match is a keyword-overlap score, not a confirmed semantic match, and every GAP-CANDIDATE still needs a human decision (new REQ-/ADR, explicit waiver, or recognise it as already out of scope for a reason this script's prefix table doesn't know about). Re-run after any change to either source file.
 
-**Totals:** 221 legacy requirements -- 2 manually verified covered, 12 likely covered (keyword match, unverified), 62 out of scope by area, 145 gap candidates needing triage.
+**Totals:** 221 legacy requirements -- 2 manually verified covered, 14 likely covered (keyword match, unverified), 62 out of scope by area, 143 gap candidates needing triage.
 
 ## Manually verified covered (a person confirmed the match, not just keyword overlap)
 
@@ -20,7 +20,9 @@
 | FR-AUT-06 | MUST | M1 | REQ-LIFE-02 | 3 | The floor-advance rule SHALL require a valid signature from a slot different from the slot being retired, plus satisfaction of FR-AUT-03's c... |
 | FR-AUT-09 | MUST | M2 | REQ-CHAIN-01 | 3 | Every algorithm-class transition SHALL execute as the molting state machine (provision alongside, shadow-sign, hide, shed under disjoint quo... |
 | FR-AUT-11 | SHOULD | M2 | REQ-EVD-02 | 3 | Each authority key SHALL carry a declared scope (action types, device set) and rate limit enforced by the verifier or policy evaluator; scop... |
+| FR-AUT-15 | MUST | M2 | REQ-WAIST-05 | 3 | The policy compiler SHALL enforce the class anti-weak-path invariants (dominance, diversification, boundary, authority isolation, promotion)... |
 | FR-CRY-11 | MUST | M1 | REQ-WAIST-04 | 3 | Every primitive SHALL pass known-answer tests from the published standards' vectors and a differential test against at least one independent... |
+| FR-FS-01 | MUST | M1 | REQ-WAIST-05 | 3 | The first stage SHALL verify the second stage using a hash-based signature scheme: LMS-SHA-256 W4 in the MV-1 profile; SHA-2 and SHA-3 based... |
 | FR-FS-12 | MUST | M4 | REQ-IMG-01 | 3 | In HA-1 the first stage SHALL evaluate the compiled disjoint-quorum policy (committed by hash in the locked stage) on every ADVANCE_FLOOR, R... |
 | FR-FS-13 | MUST | M2 | REQ-LIFE-02 | 3 | REPLACE_SLOT3(owner) SHALL require the ownership voucher chain plus a signature from slot 1 or slot 2 under the floor rule, and SHALL be una... |
 | FR-FS-15 | SHOULD | M1 | REQ-CHAIN-01 | 3 | The first stage SHALL select the LMS parameter profile by capability: W4 where no hash engine is present, W8 where a hardware SHA engine is ... |
@@ -107,7 +109,7 @@
 | FR-ASR-08 | SHOULD | M4 | 1 | The project SHALL supply safety-case artefacts demonstrating crypto confinement (separation, timing envelope, failure modes) reusable by assessors. |
 | FR-ASR-09 | MUST | M2 | 2 | WCET analysis SHALL accompany each device-side primitive on supported targets. |
 | FR-ASR-11 | MUST | M1 | 1 | Supply-chain controls (dependency pinning, toolchain provenance, signed releases) SHALL be implemented. |
-| FR-AUT-01 | MUST | M0 | 1 | The policy model SHALL represent every state-changing authority action (floor advance, slot replace, lifecycle transition, ownership transfer, revocation, debug... |
+| FR-AUT-01 | MUST | M0 | 2 | The policy model SHALL represent every state-changing authority action (floor advance, slot replace, lifecycle transition, ownership transfer, revocation, debug... |
 | FR-AUT-02 | MUST | M0 | 1 | The library SHALL ship a signed, versioned, machine-readable assumption table A(k) mapping every algorithm, parameter set, implementation and holding organisati... |
 | FR-AUT-03 | MUST | M0 | 2 | A policy compiler SHALL reject any policy in which the simultaneous failure of any single assumption in A(.) lets the forged key set satisfy any accepted quorum... |
 | FR-AUT-05 | MUST | M1 | 2 | The authority model SHALL implement graded authority: boot requires one valid class; any authority change requires a disjoint-quorum; re-ownership additionally ... |
@@ -117,7 +119,6 @@
 | FR-AUT-12 | SHOULD | M2 | 1 | Before a policy is signed, the toolchain SHALL replay a declared corpus of planned legitimate operations (next floor advances, RMA, ownership transfer, spare ac... |
 | FR-AUT-13 | MUST | M1 | 1 | Changes to algorithm-agility configuration (enabled suites, minimum groups, pinning mode) SHALL be authority actions under FR-AUT-01 and SHALL NOT be settable b... |
 | FR-AUT-14 | MUST | M2 | 2 | Every authority action initiated by automation (including AI configuration assistants) SHALL require at least one human-attributable quorum signature recorded w... |
-| FR-AUT-15 | MUST | M2 | 1 | The policy compiler SHALL enforce the class anti-weak-path invariants (dominance, diversification, boundary, authority isolation, promotion) and SHALL reject po... |
 | FR-CRY-01 | MUST | M0 | 1 | The algorithm registry SHALL identify every algorithm and parameter set by a stable library-owned numeric identifier with an immutable status history; persisten... |
 | FR-CRY-02 | MUST | M0 | 2 | Each registry entry SHALL declare its assumption set (feeding FR-AUT-02), key/signature sizes, statefulness, malleability class, and whether it is approved, dra... |
 | FR-CRY-03 | MUST | M1 | 1 | The library SHALL provide verification for LMS (SHA-256 and SHAKE parameter sets), ML-DSA-44/65/87, SLH-DSA (FIPS 205; SP 800-230 sets once final), and decapsul... |
@@ -150,9 +151,8 @@
 | FR-EVD-12 | SHOULD | M4 | 1 | Transparency-log and witness components SHALL use post-quantum or dual-class cosignatures from day one. |
 | FR-EVD-13 | MUST | M3 | 1 | Monitoring taps SHALL be read-only, SHALL hold no authority keys, and SHALL be enumerated in the surface map. |
 | FR-EVD-14 | MUST | M3 | 2 | Evidence archives SHALL include reference verifiers and format specs, versioned and hash-pinned. |
-| FR-EVD-15 | MUST | M4 | 0 | Conformance claims SHALL be machine-checkable against the public test suite so owners can verify OEM post-quantum claims. |
+| FR-EVD-15 | MUST | M4 | 1 | Conformance claims SHALL be machine-checkable against the public test suite so owners can verify OEM post-quantum claims. |
 | FR-EVD-16 | MAY | M5 | 1 | The tooling MAY export anonymised crypto-state posture for insurer/loss-data use. |
-| FR-FS-01 | MUST | M1 | 2 | The first stage SHALL verify the second stage using a hash-based signature scheme: LMS-SHA-256 W4 in the MV-1 profile; SHA-2 and SHA-3 based schemes (LMS-SHA-25... |
 | FR-FS-02 | MUST | M1 | 1 | The first stage SHALL hold at least three 32-byte key-hash slots (96 B), spanning at least two disjoint assumption classes in HA-1, with one slot reserved for t... |
 | FR-FS-03 | MUST | M1 | 2 | The product SHALL enable the part's flash/boot lock over the first stage before shipment; the first stage SHALL expose a lock-status attestation and SHALL conta... |
 | FR-FS-04 | MUST | M1 | 2 | The first stage SHALL store no secret key material; its only persistent cryptographic content SHALL be public-key hashes, policy commitment hashes and counters. |
@@ -172,7 +172,7 @@
 | FR-KEY-03 | SHOULD | M3 | 1 | The KDC SHALL support replication with t-of-n unlock, HSM-held KEKs and per-zone scoping, with island sites runnable on KDC replicas. |
 | FR-KEY-04 | SHOULD | M3 | 2 | Group keys SHALL be distributed per GDOI-style rekey with short epochs and membership bound to per-device identity; a PQ-capable profile SHALL be specified for ... |
 | FR-KEY-05 | SHOULD | M3 | 2 | Missed group rekeys SHALL be recoverable using a counter floor without per-device manual intervention. |
-| FR-KEY-06 | MUST | M2 | 1 | Safety-function code SHALL interact with cryptography through a narrow, stable interface so that cryptographic components can be replaced without altering safet... |
+| FR-KEY-06 | MUST | M2 | 2 | Safety-function code SHALL interact with cryptography through a narrow, stable interface so that cryptographic components can be replaced without altering safet... |
 | FR-KEY-07 | MUST | M2 | 2 | Key derivation SHALL include class, device UUID and epoch in context; keys SHALL be unusable across classes. |
 | FR-KEY-08 | SHOULD | M4 | 1 | Fleet evidence SHALL flag devices or accounts holding or having used keys or group memberships beyond their role (camouflage detection). |
 | FR-KEY-09 | MAY | M5 | 1 | The library MAY provide ratcheted symmetric authority for disconnected assets (SDLS-style). |
@@ -196,7 +196,7 @@
 | FR-SIG-03 | MUST | M1 | 1 | Stateful-key signing SHALL use index reservation with atomic persistence; a one-time index SHALL never be used twice, including across HSM failover, crash recov... |
 | FR-SIG-04 | MUST | M1 | 1 | The signing service SHALL track remaining signature budget per key (2^h for LMS; the limit for SP 800-230 sets), warn at configured thresholds (default 50% and ... |
 | FR-SIG-05 | SHOULD | M3 | 1 | A documented, attested procedure SHALL exist for moving stateful-key custody between HSM vendors or for re-rooting to a fresh key via FR-AUT-09 when export is u... |
-| FR-SIG-06 | MUST | M2 | 0 | Configuration, protection-setting and safety-logic artefacts SHALL be signed by an m-of-n workstation quorum with keys in tokens or TPM; devices that can verify... |
+| FR-SIG-06 | MUST | M2 | 1 | Configuration, protection-setting and safety-logic artefacts SHALL be signed by an m-of-n workstation quorum with keys in tokens or TPM; devices that can verify... |
 | FR-SIG-07 | SHOULD | M3 | 0 | Signing ceremonies SHALL be scripted, produce a signed ceremony record, and be rehearsable on a non-production key hierarchy. |
 | FR-SIG-08 | MUST | M1 | 2 | Signed artefacts (images, bundles, vouchers, policies) SHALL use a self-describing manifest carrying algorithm ids, floor, class tags, epoch validity, and a str... |
 | FR-SIG-09 | SHOULD | M4 | 1 | Artefacts SHOULD support offline-verifiable witness cosignatures with at least one post-quantum cosignature class. |
@@ -235,7 +235,7 @@
 | NFR-LIFE-02 | MUST | M1 | 0 | No verification SHALL depend on a vendor-operated service existing. |
 | NFR-LIFE-03 | MUST | M2 | 1 | The second stage SHALL be replaceable in the field with algorithms not known at the first stage's build. |
 | NFR-MEM-01 | MUST | M1 | 1 | The MV-1 first stage SHALL fit in 16,384 B of flash (code, constants, verifier) and its static stack SHALL not exceed 2,048 B; both measured per target. |
-| NFR-MEM-02 | SHOULD | M2 | 1 | The updatable second stage SHALL publish ML-DSA-44/65 verify RAM per target; target for M33-class is at most 16 KiB RAM pending E-A2 measurement. |
+| NFR-MEM-02 | SHOULD | M2 | 2 | The updatable second stage SHALL publish ML-DSA-44/65 verify RAM per target; target for M33-class is at most 16 KiB RAM pending E-A2 measurement. |
 | NFR-MEM-03 | MUST | M2 | 0 | ML-KEM-768 decapsulation SHALL not exceed 16 KiB stack on Cortex-M0+. |
 | NFR-MEM-04 | MUST | M1 | 1 | The first stage and verifier SHALL use no dynamic allocation; all buffers SHALL be statically bounded. |
 | NFR-OFF-01 | MUST | M1 | 2 | All device-side verification SHALL operate fully offline with no network or time source. |
@@ -243,4 +243,4 @@
 | NFR-PWR-01 | SHOULD | M3 | 0 | Per-operation energy SHALL be published; C1 battery devices SHALL perform no public-key operations except enrolment. |
 | NFR-PWR-02 | MUST | M1 | 1 | Power loss at any instruction SHALL be tolerated (SP-03) with at least 100,000 randomised cut tests per release. |
 | NFR-SAFE-01 | MUST | M2 | 1 | A security fault SHALL never inhibit a safety function; every safe-misfire path SHALL fail operational. |
-| NFR-SEC-01 | MUST | M1 | 1 | Device-side parsers SHALL reject malformed input without state change and with bounded resource use. |
+| NFR-SEC-01 | MUST | M1 | 2 | Device-side parsers SHALL reject malformed input without state change and with bounded resource use. |

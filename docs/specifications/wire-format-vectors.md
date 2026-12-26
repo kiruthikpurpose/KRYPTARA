@@ -86,5 +86,11 @@ This covers `transition-bundle`, `evidence` and `receipt` with real two-encoder 
 `label-declaration` and `atom-decl` are specified in CDDL above but have no generated vectors yet
 (same encoder would handle them; just not exercised). No real C2SP checkpoint or RFC 9162 inclusion
 proof bytes are used in these vectors — the `bstr` fields are filler bytes of the right size and
-type, not output from a real log (see `models/witness_receipt.py`'s equivalent limitation for the
-counting-rule side of this).
+type, not output from a real log (see `models/witness_receipt.py` and `models/c2sp_checkpoint.py`).
+
+### Reconciliation with draft waist v1 (`src/ac_step.c`, 2026-12-26)
+
+Three discrepancies exist between the Rev-4-derived CDDL sketch above and the executable draft waist v1 (`src/ac_step.c`, `src/ac_evidence.c`):
+1. **Domain tags:** this document lists `CHAIN_COMMIT` / `IMAGE_COMMIT` / `KEY_INSTALL` / `LABEL_DECLARATION` (matching `models/hash_chain.py`); `src/ac_step.c` uses `AC1_GENESIS`, `AC1_HALT`, `AC1_RESUME`, `AC1_ACTIVATE_IMAGE`, `AC1_TIGHTEN_TABLE`, `AC1_ADVANCE_EPOCH`, `AC1_RETIRE_SLOT`, `AC1_INSTALL_TABLE`, `AC1_KEY_INSTALL`, and `src/ac_evidence.c` adds `AC1_TBS` and `AC1_CKPT`.
+2. **Transaction projection size:** `ac_tx v2` is 112 B in this CBOR sketch; the fixed projection inside `src/ac_step.c` (`AC_TX_LEN`) and `src/ac_evidence.c` (`AC_TX_CANON_LEN`) is 70 B.
+3. **Receipt multiplicity:** field `5: receipt` above carries a single log receipt, whereas `REQ-PUB-01` requires at least two independent logs. Waist v2 / the CBOR-to-struct projection (Slice 2) must change field `5` to `[* receipt] .size (2..)` and unify the domain tags and projection length.

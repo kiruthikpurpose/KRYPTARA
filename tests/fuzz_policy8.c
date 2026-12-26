@@ -29,13 +29,54 @@ int main(void) {
         uint8_t expo = (uint8_t)(xrand() & 0xff);
         ac_tbl_t U, L;
 
-        int ru = ac_tbl_upper(&U, f, nf, k, expo, NULL);
+        uint32_t excl[8];
+        int use_excl = (xrand() & 1) != 0;
+        memset(excl, 0, sizeof excl);
+        if (use_excl) {
+            for (unsigned a = 0; a < nf; a++)
+                for (unsigned b = 0; b < nf; b++)
+                    if (a != b && (xrand() % 4 == 0)) excl[a] |= 1u << b;
+        }
+        const uint32_t *ex_ptr = use_excl ? excl : NULL;
+
+        int ru = ac_tbl_upper(&U, f, nf, k, expo, ex_ptr);
         if (ru == 0) {
             if (!ac_tbl_monotone(&U)) { bad++; printf("FAIL: ac_tbl_upper produced non-monotone U\n"); }
+            /* Downward-closure soundness: no singleton (for k>=1) or non-excluded pair (for k==2) may pass U. */
+            unsigned ke = k > nf ? nf : k;
+            if (ke == 0 && tb(&U, expo)) { bad++; printf("FAIL: U accepted expo with k=0\n"); }
+            if (ke >= 1) {
+                for (unsigned a = 0; a < nf; a++) {
+                    if (tb(&U, (unsigned)(f[a] | expo))) { bad++; printf("FAIL: U accepted singleton class %u\n", a); }
+                    if (ke == 2) {
+                        for (unsigned b = a + 1; b < nf; b++) {
+                            if (ex_ptr && (((ex_ptr[a] >> b) | (ex_ptr[b] >> a)) & 1u)) continue;
+                            if (tb(&U, (unsigned)(f[a] | f[b] | expo))) { bad++; printf("FAIL: U accepted pair (%u,%u)\n", a, b); }
+                        }
+                    }
+                }
+            }
         } else if (ru != -1) { bad++; printf("FAIL: ac_tbl_upper returned undocumented code %d\n", ru); }
 
-        int rl = ac_tbl_lower(&L, f, nf, k, expo, NULL);
-        if (rl != 0 && rl != -1 && rl != -2) { bad++; printf("FAIL: ac_tbl_lower returned undocumented code %d\n", rl); }
+        int rl = ac_tbl_lower(&L, f, nf, k, expo, ex_ptr);
+        if (rl == 0) {
+            if (!ac_tbl_monotone(&L)) { bad++; printf("FAIL: ac_tbl_lower produced non-monotone L\n"); }
+            /* Downward-closure liveness: every surviving set under a singleton or non-excluded pair loss must pass L. */
+            if (k == 0 && !tb(&L, (unsigned)(~expo & 0xffu))) { bad++; printf("FAIL: L rejected survivor with k=0\n"); }
+            if (k >= 1) {
+                for (unsigned a = 0; a < nf; a++) {
+                    unsigned surv1 = (unsigned)(~(f[a] | expo) & 0xffu);
+                    if (!tb(&L, surv1)) { bad++; printf("FAIL: L rejected survivor after singleton loss %u\n", a); }
+                    if (k == 2) {
+                        for (unsigned b = a + 1; b < nf; b++) {
+                            if (ex_ptr && (((ex_ptr[a] >> b) | (ex_ptr[b] >> a)) & 1u)) continue;
+                            unsigned surv2 = (unsigned)(~(f[a] | f[b] | expo) & 0xffu);
+                            if (!tb(&L, surv2)) { bad++; printf("FAIL: L rejected survivor after pair loss (%u,%u)\n", a, b); }
+                        }
+                    }
+                }
+            }
+        } else if (rl != -1 && rl != -2) { bad++; printf("FAIL: ac_tbl_lower returned undocumented code %d\n", rl); }
         if (rl == 0 && ru == 0) {
             /* within() must itself never crash or diverge on these two freshly (possibly wild) tables */
             ac_tbl_within(&U, &U, &L);

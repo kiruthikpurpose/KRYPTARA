@@ -86,9 +86,9 @@ class Model:
         expo = sum(1 << i for i in range(8) if (self.present >> i) & 1 and self.kinds[i] == 3) | absent
         fc, fl = b["fc"][:b["nfc"]], b["fl"][:b["nfl"]]
         k = min(b["t"], len(fc))
-        Ac = [expo] if k == 0 else [self._union(c) | expo for c in self._combos(fc, k, b["xc"])]
+        Ac = [expo] if k == 0 else [self._union(c) | expo for c in self._fault_sets(fc, k, b["xc"])]
         if b["s"] > len(fl): return None
-        Al = [absent] if b["s"] == 0 else [self._union(c) | absent for c in self._combos(fl, b["s"], b["xl"])]
+        Al = [absent] if b["s"] == 0 else [self._union(c) | absent for c in self._fault_sets(fl, b["s"], b["xl"])]
         return lower(8, Al), upper(8, Ac)
 
     @staticmethod
@@ -98,10 +98,14 @@ class Model:
         return r
 
     @staticmethod
-    def _combos(classes, k, excl):
-        idx = range(len(classes))
-        return [[classes[i] for i in c] for c in itertools.combinations(idx, k)
-                if not (k == 2 and excl[0] != NONE and (c[0], c[1]) == tuple(excl))]
+    def _fault_sets(classes, k, excl):
+        """Downward-closed subsets of up to k classes containing no excluded simultaneous pair.
+        Matches src/policy8_prov.c covered(): excluding (a,b) never excludes a or b failing alone."""
+        sets = [[classes[i]] for i in range(len(classes))]
+        if k >= 2:
+            sets += [[classes[a], classes[b]] for a, b in itertools.combinations(range(len(classes)), 2)
+                     if not (excl[0] != NONE and (a, b) in ((excl[0], excl[1]), (excl[1], excl[0])))]
+        return sets
 
     def admissible(self, tier, t):
         if not monotone(t) or project(t, self.present) != t: return False
@@ -156,6 +160,10 @@ class Model:
             if not (self.key_present >> slot) & 1: return self._reject(STATE)
             if popcount(self.key_present & ~(1 << slot) & 0xff) < self.bud[1]["t"] + self.bud[1]["s"] + 1:
                 return self._reject(NOCLASS)
+
+        else:  # ADVANCE_EPOCH
+            if self.epoch == 0xffffffff: return self._reject(STATE)
+        if self.seq == 0xffffffff: return self._reject(STATE)
 
         tx = (bytes([m["kind"], m["action"], S, slot, bundle, tier]) + m["digest"]
               + b"".join(((m["table"] >> (32 * i)) & 0xffffffff).to_bytes(4, "little") for i in range(8)))

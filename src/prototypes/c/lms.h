@@ -14,7 +14,7 @@ long lms_sig_len_for_pub(const uint8_t pub[LMS_PUB_LEN]);
 
 /* Verify sig over msg under pub. The signature length must match the parameter
    set exactly (truncated or extended input -> LMS_E_LEN). If q_out != NULL it
-   receives the leaf index q once the length/type/index checks pass. */
+   receives the leaf index q only when verification succeeds (LMS_OK). */
 int lms_verify(const uint8_t pub[LMS_PUB_LEN], const uint8_t *msg, size_t msglen,
                const uint8_t *sig, size_t siglen, uint32_t *q_out);
 #endif
